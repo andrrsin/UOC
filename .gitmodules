@@ -1,0 +1,6 @@
+[submodule "TCVD/PRAC1/gasolina-scraper"]
+	path = TCVD/PRAC1/gasolina-scraper
+	url = https://github.com
+[submodule "TCVD/PRAC2/tcvd-pract2"]
+	path = TCVD/PRAC2/tcvd-pract2
+	url = https://github.com
