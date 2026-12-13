@@ -1,0 +1,85 @@
+\chapter{Programa formal de Gobernanza de Datos}
+\label{cap3}
+\section{Diagnóstico de madurez CMM y hoja de ruta}
+Basándose en la escala de madurez del \textit{Capability Maturity Model} (CMM), \textit{Springer Nature} se encuentra
+en el nivel más bajo \textbf{Nivel 1: Inicial}. La decisión es tomada ya que se pueden observar silos departamentales
+sin coordinación entre el departamento de negocio, TI y legalidad. Cada solución propuesta hasta ahora es aislada
+y \textit{ad hoc}, como la inserción de \textit{Meta Pixel} sin control de privacidad o filtros improvisados
+\cite{cabanillas_calidad}. Las respuestas además han sido siempre reactivas al problema limitándose a pagar sanciones y acumularlas.
+
+Para poder subir a los siguientes niveles, se recomienda seguir la siguiente hoja de ruta, basada en cuatro metas
+acumulativas basadas en las fases de implantación de \textit{DAMA-DMBOK} y Ladley \cite{perez_ciclo, dama2009, ladley2012}:
+
+
+\begin{enumerate}
+    \item \textbf{Hito 1 — Creación del Comité Ejecutivo y marco normativo:} 
+    Se crea un Comité Ejecutivo para la gobernanza de datos, liderado por el \textit{Chief Data Officer} (CDO) y 
+    representación de los distintos departamentos. Se apuesta entonces por políticas de calidad de datos y uso ético 
+    de la IA \cite{perez_ciclo}.
+    \item \textbf{Hito 2 — Asignación de roles y creación de repositorio de datos (transición a Nivel 2 \textit{Gestionado}):}
+    Se asignan los \textit{Data Owners} y los \textit{Data Stewards} por línea editorial. Además se crea
+    un repositorio con las políticas accesibles para toda la organización de \textit{Springer Nature} \cite{perez_ciclo, plotkin2013}.
+    \item \textbf{Hito 3 — Estandarización de procesos y controles (transición a Nivel 3 \textit{Estandarizado}):} 
+    Se estandarizan los procesos del ciclo de vida del dato y se implementan controles de calidad y seguridad. Se crean las
+    auditorías automáticas de referencias \textit{Inside-Out} y las PIA obligatorias en la integración web \cite{perez_ciclo, cabanillas_seguridad}.
+    \item \textbf{Hito 4 — Automatización y mejora continua (evolución a Niveles 4--5 \textit{Avanzado/Optimizado}):}
+    Monitorización continua de la calidad del dato, automatizando el control de anomalías y revisando las políticas
+     \cite{perez_ciclo, cabanillas_calidad}.
+\end{enumerate}
+
+Con este plan se modifican todas las etapas del ciclo de vida del dato. Para la captura del dato, se mejora de un rastreo opaco
+a un consentimiento granular y una validación automatizada de los datos. En cuanto al mantenimiento y la síntesis, se estandariza la limpieza,
+se desambiguan los autores y referencias de los \textit{papers} entregados y se anonimiza la información sensible de los usuarios. En cuanto al uso y la publicación,
+se crean controles basados en roles y se comprueba la integridad (Hito 3). Por último, el archivado y la eliminación se gestiona con las políticas del hito 3 y
+ se garantiza la trazabilidad de los datos así como un histórico
+ \cite{cabanillas_seguridad}.
+
+
+\begin{figure}[htbp]
+    \centering
+    
+    \includegraphics[width=\linewidth,keepaspectratio]{figures/preg3.png}
+    \caption{Hoja de ruta de madurez CMM y alineación con el ciclo de vida del dato en \textit{Springer Nature}.}
+    \label{fig:hoja_ruta_cmm}
+    \fuente{Elaboración propia a partir de Pérez González \cite{perez_ciclo}.}
+\end{figure}
+
+\section{Responsabilidades operativas: \textit{Data Steward} y CISO}
+Una vez establecido el plan y las políticas de gobernanza, es importante que no queden en papel mojado para evitar futuros problemas a \textit{Springer Nature}.
+Para esto hay que dividir los roles exactos del \textit{Data Steward} y del CISO, ya que son trabajos complementarios. Por un lado,
+el \textit{Data Steward} se encarga de la calidad y trazabilidad del dato en todo el dominio, mientras que el CISO se encarga de la seguridad y
+ cumplimiento normativo \cite{cabanillas_seguridad,plotkin2013}. La tabla \ref{tab:roles_gobernanza} entra en más detalle
+ sobre sus responsabilidades y actuación sobre el \textit{data lineage}. 
+
+
+\begin{table}[htbp]
+    \centering
+    \caption{Reparto de funciones y responsabilidades entre el \textit{Data Steward} y el CISO.}
+    \label{tab:roles_gobernanza}
+    \small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}
+        >{\raggedright\arraybackslash}X
+        >{\raggedright\arraybackslash}X
+        >{\raggedright\arraybackslash}X@{}}
+        \toprule
+        \textbf{Rol} & \textbf{Habilidades clave} & \textbf{Funciones (seguridad y cumplimiento)} & \textbf{Ciclo de vida y \textit{data lineage}} \\
+        \midrule
+        \textbf{\textit{Data Steward}} &
+        Debe conocer tanto el mundo de las editoriales como el de la investigación, saber gestionar datos y realizar perfilados de datos. 
+        Además de tener habilidades de comunicación transversal entre áreas de \textit{Springer Nature} \cite{plotkin2013}. &
+        Debe crear reglas para la validación de la bibliografía, supervisar el cumplimiento de estándares editoriales y supervisar las 
+        incidencias de calidad, así como la gestión de retracciones de publicaciones científicas y cumplimiento de estándares de metadatos\cite{perez_ciclo}. &
+        Trabaja de manera transversal en todas las fases del ciclo de vida del dato, así como ha de documentar todo el \textit{data lineage} \cite{perez_ciclo}.
+        \\
+        \textbf{CISO} &
+        Necesita tener conocimientos sobre seguridad informática, gestión de riesgos, dar respuestas a brechas y dominio de las leyes de 
+        protección de datos (GDPR, VPPA, \textit{AI Act})\cite{cabanillas_seguridad}. &
+        Tiene que aprobar las evaluaciones PIA antes de cualquier despliegue de \textit{píxeles}. También ha de implantar controles de acceso
+        y garantizar la privacidad por defecto, auditar las brechas y proteger los repositorios frente a accesos no autorizados \cite{cabanillas_seguridad}. &
+        Protege la integridad de los datos, cifrando y bloqueando rastreadores en la \textit{captura} de datos, gestión de permisos en \textit{mantenimiento/uso}
+        y verificar que el linaje de seguridad y borrado certificado se cumpla en \textit{archivado/eliminación} \cite{cabanillas_seguridad}. \\
+        \bottomrule
+    \end{tabularx}
+    \fuente{Elaboración propia basada en Pérez González \cite{perez_ciclo}, Cabanillas \cite{cabanillas_seguridad} y Plotkin \cite{plotkin2013}.}
+\end{table}

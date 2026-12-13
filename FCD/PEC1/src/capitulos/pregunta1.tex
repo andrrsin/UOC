@@ -1,0 +1,60 @@
+\chapter{Auditoría de manuscritos y jerarquía DIKW}
+
+\section{Canalización de auditoría de manuscritos}
+La estructura para el pipeline de datos debería seguir cuatro fases: captura, 
+almacenamiento, preprocesado y análisis. Estas fases están diseñadas siguiendo los principios explicados 
+en los Fundamentos de Data Science \cite{minguillon2016fundamentos}. 
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/Lista.png}
+    \caption{Pipeline de datos}
+\end{figure}
+\subsection{Captura de los datos}
+En cuanto a la captura de datos, esta se ha de realizar teniendo en cuenta que, al extraer 
+los datos desde un PDF, las citas no están preparadas para ser procesadas. Con lo cual, será necesario utilizar
+APIs para obtener correctamente los datos faltantes. Sobre todo, nos interesan datos como el DOI 
+y los PMID, que se obtienen mediante técnicas de text mining.
+
+Primero trataría de usar una API conocida para buscar
+por DOI o por título de artículo y poder obtener los datos deseados. Un listado de APIs 
+que podemos usar son:
+\begin{itemize}
+    \item \textbf{Scopus API:} One of the world's largest article databases.
+    \item \textbf{OpenAlex API:} Over 250 million articles from the OpenAlex dataset \cite{openalex}
+\end{itemize}
+
+
+Por último, esta fase pertenece a la capa de \textbf{Data} de la jerarquía DIKW, ya que aquí
+obtenemos los datos en bruto, sin procesar y sin ningún tipo de análisis.
+\subsection{Almacenamiento temporal de los datos}
+Tras obtener los datos en bruto, hay que darles una estructura para poder almacenarlos. Al fin y al cabo una cita 
+no es algo plano, tiene muchos aspectos a tener en cuenta que se han de grabar. Por ejemplo, el título, el DOI, el 
+año de publicación, etc. Para lograrlo, se debería de jerarquizar y utilizar un formato como puede ser \textbf{XML} o
+\textbf{JSON} para almacenar los datos \cite{minguillon2016fundamentos}. En mi caso, optaría por usar \textbf{JSON}, ya que es un formato más ligero
+y legible. Esta fase, junto con la siguiente, el preprocesado de los datos, pertenece a la capa de \textbf{Information} de la jerarquía DIKW,
+ya que aquí se empieza a estructurar los datos y a darles una capa extra de significado.
+\subsection{Preprocesado de los datos}
+Para el preprocesado de los datos, se realizan numerosas tareas que pertenecen al ETL (Extraction, Transformation and Loading). En esta fase se realizan tareas como la limpieza de los datos, la normalización de los mismos y la transformación de los datos a un formato que sea más fácil de analizar.
+Esta es realmente la fase más importante del pipeline y se divide en las siguientes subfases:
+\begin{itemize}
+    \item \textbf{Limpieza de los datos:} En esta fase se busca detectar y corregir inconsistencias que puedan existir.
+    En esta fase se busca eliminar duplicados y valores inválidos, así como detectar fallos generados por las alucinaciones de la IA, etc.
+    \item \textbf{Integración de fuentes:} Tras mitigar los fallos, en esta fase se busca integrar los datos
+    que se han obtenido de distintas fuentes, para poder obtener una versión más completa y única de los datos. Esto 
+    se hace mediante consultas a APIs como PubMed o CrossRef, cruzando los PMID y verificando su existencia.
+    \item \textbf{Transformación:} Por último, los datos que se han obtenido se han de normalizar y adaptar a un formato 
+    que en la siguiente fase haga que sea fácil analizarlos.
+\end{itemize}
+\subsection{Análisis de los datos}
+La última fase del pipeline es el análisis de los datos. Aquí es donde aplicando técnicas de análisis de datos
+y de aprendizaje automático, se pueden obtener conclusiones y patrones que permitan determinar correctamente si
+un manuscrito presenta indicios del uso de IA y de alucinaciones en las citas, incluso si dichas citas están inventadas. 
+Esta etapa pertenece a la capa de \textbf{Knowledge} en la escala DIKW, ya que es donde se detectan patrones
+de comportamiento entre los datos y se pueden obtener conclusiones de los mismos. Es importante recalcar que el paso
+de Knowledge a Wisdom no se puede automatizar y que el conocimiento lo proporciona la máquina tras procesar los datos.
+
+La interpretación de los datos se encarga a un experto, como podría ser el editor jefe de la organización.
+Es en ese momento cuando se genera la capa de \textbf{Wisdom} en la escala DIKW, debido a que es un proceso que no puede 
+automatizarse. Debe ser una persona quien aporte valor de negocio a los datos. Esta fase de obtención de Wisdom 
+no pertenece al pipeline de datos, pero es necesaria para tomar las decisiones pertinentes.

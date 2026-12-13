@@ -1,0 +1,34 @@
+\chapter{Big Data, Small Data y detección de irregularidades}
+
+\section{¿Big data o Small data?}
+Se debe mantener un claro equilibrio entre Big Data y Small Data. Por un lado, el volumen de datos debe ser suficiente
+para un análisis robusto. Pero después, se debe filtrar lo máximo posible para que el equipo pueda analizar
+solo los datos relevantes junto con los casos sospechosos. Así podemos evitar la sobrecarga del equipo \cite{gu2014data}.
+
+Primero, centrándonos en el big data, se debe filtrar el volumen masivo de papers y 
+asegurar que la velocidad de procesamiento y verificación de los artículos sea adecuada. Para ello, tiene que actuar
+como embudo y filtrar los artículos que no cumplan con los criterios que se establezcan. A partir de los datos que se
+obtengan de las citas y referencias, este embudo se logra mediante la inspección cualitativa de los datos. En ella se
+debe descartar aquellos datos que no aporten para detectar las irregularidades que genera la IA. Para después, analizar 
+los datos relevantes y aquellos que puedan ser sospechosos.
+
+Segundo, una vez filtrados los papers, los sospechosos han de ser sometidos a un análisis en profundidad.
+Ahí entra el small data en juego. En esta fase, solo el equipo actúa e investiga de manera detallada; 
+es decir, se necesita la intervención humana para realizar el análisis en profundidad.
+
+\section{Plan de minería de textos y detección de anomalías}
+El plan para la minería de textos tendría un total de cinco fases de big data que actuarán de manera secuencial:
+\begin{enumerate}
+    \item \textbf{Extracción de la información:} Primero se extrae todo el texto y los metadatos tal
+    como llegan del paper que ha sido entregado.
+    \item \textbf{Minería de textos:} Posteriormente, se utilizan algoritmos de minería de textos
+    que detectarán patrones y tendencias en el texto y las referencias \cite{curto2018organizaciones}.
+    Esta fase, se centra en detectar los comportamientos típicos de un LLM en las referencias.
+    \item \textbf{Detección de anomalías:} Tras detectar los patrones, se utilizan modelos no supervisados
+    los cuales deben detectar las anomalías en las referencias y en los valores numéricos de los papers.
+    \item \textbf{Triaje de outliers:} En esta fase, se busca obtener los outliers que 
+    sigan el patrón de comportamiento de un LLM para poder separarlos del resto.
+    \item \textbf{Detección preventiva:} Finalmente, si el modelo detecta patrones u outliers típicos de un LLM,
+    se deberá lanzar una notificación del problema. Siendo estos los únicos que pasarán a ser analizados en profundidad
+    como small data.
+\end{enumerate}

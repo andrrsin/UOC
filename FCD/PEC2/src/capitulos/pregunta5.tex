@@ -1,0 +1,47 @@
+\chapter{IA ética, explicabilidad y riesgo reputacional}
+
+\section{Transparencia, interpretabilidad y explicabilidad}
+Ahora que \textit{Springer Nature} ha recuperado su reputación, es crucial mantenerla. Por ello, aunque pueda ser muy útil introducir modelos muy potentes pero de 
+caja negra, es importante que el algoritmo no sea opaco para la empresa para no dinamitar su reputación \cite{pita2025etica}.
+
+Hay que diferenciar tres propiedades antes de adentrarnos más en la ética de la ciencia de datos.
+\begin{itemize}
+    \item \textbf{Transparencia:} Es la capacidad de comprender y auditar cómo se ha diseñado, entrenado y opera un sistema, documentando los datos de 
+    entrenamiento, variables, metodología y supuestos \cite{pita2025etica}. Para esta organización implica publicar qué corpus alimenta el modelo y los criterios
+    técnicos que definen la «novedad científica».
+    \item \textbf{Interpretabilidad:} Propiedad intrínseca de un modelo cuyas decisiones pueden comprenderse directamente por humanos sin herramientas externas,
+     gracias a una estructura sencilla (como árboles de decisión o regresión logística) \cite{pita2025etica}. En el caso de \textit{Springer Nature},
+      significa por ejemplo, garantizar un algoritmo diseñado con reglas de negocio para asegurar el entendimiento para los editores y autores del algoritmo.
+    \item \textbf{Explicabilidad:} Capacidad de traducir y comunicar de forma comprensible los resultados de modelos complejos no interpretables, como las \textit{LLMs}
+     mediante técnicas \textit{post hoc} como \textit{LIME} \cite{pita2025etica, ribeiro2016}. Esto garantiza que se pueda justificar la decisión tomada por el modelo,
+     aunque no se comprenda el funcionamiento interno del mismo.
+\end{itemize}
+
+Una vez estos conceptos se han asimilado, es momento de hablar de los riesgos éticos de los modelos de caja negra, los cuales pueden atacar directamente
+a la integridad de la investigación científica \cite{pita2025etica,ribeiro2016}.
+
+\begin{itemize}
+    \item \textbf{Sesgo institucional, geográfico y lingüístico:} Como el modelo se entrena con datos históricos de artículos aceptados y rechazados,
+    esto puede generar un sesgo al correlacionar ciertas instituciones o autores noveles con la probabilidad de aceptación, llegando a penalizarles.
+    \item \textbf{Homogeneización epistémica y sesgo de confirmación:} Este tipo de modelos tiende a premiar líneas de investigación ya consolidadas
+    y con alto volumen de citas previas, creando un sesgo de confirmación un tanto endogámico que margina artículos rompedores o poco ortodoxos.
+    \item \textbf{Indefensión y pérdida de confianza:} Si \textit{Springer Nature} rechaza \textit{papers} sin poder ofrecer una causa válida 
+    ni auditable, impide el derecho de defensa de los autores y afecta su confianza en el proceso editorial.
+\end{itemize}
+
+\section{Acciones de ética aplicada para la Junta Directiva}
+Con el fin de adaptarse a la innovación propuesta en la \textit{Recomendación sobre la ética de la inteligencia artificial} de la UNESCO \cite{unesco2021, pita2025etica,aiact2024},
+la Junta Directiva de \textit{Springer Nature} debería aprobar una vinculación hacia la gobernanza de datos ética, creando estos tres pilares:
+\begin{itemize}
+    \item \textbf{Principio de no-maleficencia:} No se puede rechazar un artículo sin una causa auditable y una intervención humana. El humano siempre
+    deberá tener la última palabra y el modelo solo puede actuar como asistente de triaje. Además, se debe analizar la viabilidad ética del sistema antes de 
+    su despliegue\cite{pita2025etica, unesco2021}.
+    
+    \item \textbf{Principio de equidad (\textit{fairness} y no discriminación):} Se ha de anonimizar metadatos sensibles durante el entrenamiento como puede ser
+    el país, la afiliación institucional, el género, etc. Además de realizar auditorías periódicas, con el fin en ambos casos de evitar sesgos de discriminación
+    y garantizar la equidad en la aceptación de artículos \cite{pita2025etica, unesco2021}.
+    
+    \item \textbf{Principio de rendición de cuentas (\textit{accountability}):} 
+    Asegurar la existencia de un \textit{Comité de Ética y Auditoría Algorítmica} independiente, el cual asegure la transparencia, interpretabilidad y explicabilidad
+    de los modelos, así como crear un canal donde poder reclamar y apelar decisiones algorítmicas sospechosas de sesgo \cite{pita2025etica, unesco2021}.
+\end{itemize}

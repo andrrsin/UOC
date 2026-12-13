@@ -1,0 +1,108 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.8cm]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{caption}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage{hyperref}
+\usepackage{csquotes}
+\usepackage{fancyhdr}
+
+% Configuración de nombres en español
+\addto\captionsspanish{\renewcommand{\chaptername}{Pregunta}}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+\addto\captionsspanish{\renewcommand{\figurename}{Figura}}
+
+% Formato de pies de figura y tabla (Número y título en negrita)
+\captionsetup{
+  labelfont=bf,
+  textfont=it,
+  justification=centering,
+  skip=6pt
+}
+
+% Comando personalizado para añadir la fuente bajo tablas y figuras
+% Uso: \fuente{Elaboración propia.} o \fuente{Adaptado de \cite{clave}.}
+\newcommand{\fuente}[1]{%
+  \vspace{4pt}
+  \par\centering\footnotesize\textit{Fuente: #1}\par
+}
+
+\setlength{\headheight}{48pt}
+
+\fancypagestyle{documento}{
+  \fancyhf{}
+  \fancyhead[L]{\includegraphics[height=1.5cm]{figures/Logo_blau_uoc.png}}
+  \fancyhead[R]{\textbf{Andrés Cadenas Blanco}}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+}
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyhead[L]{\includegraphics[height=1.5cm]{figures/Logo_blau_uoc.png}}
+  \fancyhead[R]{\textbf{Andrés Cadenas Blanco}}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue,
+  pdftitle={Entrega PEC2 - Fundamentos de Ciencia de Datos},
+  pdfauthor={Andrés Cadenas Blanco}
+}
+
+\onehalfspacing
+
+\begin{document}
+
+\pagenumbering{gobble}
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\Large Universitat Oberta de Catalunya\par}
+  \vspace{1.5cm}
+
+  \vspace{1.5cm}
+  {\Huge\bfseries Entrega PEC2\par}
+  \vspace{0.5cm}
+  {\Large Los peligros de no gobernar los datos: calidad, seguridad y ética\par}
+  \vspace{0.5cm}
+  {\large Fundamentos de Ciencia de Datos\par}
+  \vfill
+  \begin{tabular}{ll}
+    Estudiante: & Andrés Cadenas Blanco\\
+    Curso: & 2026.1 \\
+    Fecha: & \today
+  \end{tabular}
+  \vfill
+\end{titlepage}
+
+\hypersetup{pageanchor=false}
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\hypersetup{pageanchor=true}
+\pagenumbering{arabic}
+\pagestyle{documento}
+
+\input{capitulos/pregunta1}
+\input{capitulos/pregunta2}
+\input{capitulos/pregunta3}
+\input{capitulos/pregunta4}
+\input{capitulos/pregunta5}
+
+
+\bibliographystyle{IEEEtran}
+\bibliography{referencias}
+
+\end{document}

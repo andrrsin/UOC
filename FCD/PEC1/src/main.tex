@@ -1,0 +1,85 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.8cm]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{hyperref}
+\usepackage{csquotes}
+\usepackage{fancyhdr}
+
+\addto\captionsspanish{\renewcommand{\chaptername}{Pregunta}}
+\setlength{\headheight}{48pt}
+
+\fancypagestyle{documento}{
+  \fancyhf{}
+  \fancyhead[L]{\includegraphics[height=1.5cm]{figures/Logo_blau_uoc.png}}
+  \fancyhead[R]{\textbf{Andrés Cadenas Blanco}}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+}
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyhead[L]{\includegraphics[height=1.5cm]{figures/Logo_blau_uoc.png}}
+  \fancyhead[R]{\textbf{Andrés Cadenas Blanco}}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue,
+  pdftitle={Entrega PEC1},
+  pdfauthor={Andrés Cadenas Blanco}
+}
+
+\onehalfspacing
+
+\begin{document}
+
+\pagenumbering{gobble}
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\Large Universitat Oberta de Catalunya\par}
+  \vspace{1.5cm}
+
+  \vspace{2cm}
+  {\Huge\bfseries Entrega PEC1\par}
+  {\large Fundamentos de Ciencia de Datos\par}
+  \vfill
+  \begin{tabular}{ll}
+    Estudiante: & Andrés Cadenas Blanco\\
+    Curso: & 2026.1 \\
+    Fecha: & \today
+  \end{tabular}
+  \vfill
+\end{titlepage}
+
+\hypersetup{pageanchor=false}
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\hypersetup{pageanchor=true}
+\pagenumbering{arabic}
+\pagestyle{documento}
+
+\input{capitulos/pregunta1}
+\input{capitulos/pregunta2}
+\input{capitulos/pregunta3}
+\input{capitulos/pregunta4}
+\input{capitulos/pregunta5}
+
+\nocite{minguillon2016fundamentos,curto2018organizaciones,mora2024roles,
+  charski2015data,gu2014data}
+\bibliographystyle{IEEEtran}
+\bibliography{referencias}
+
+\end{document}

@@ -1,0 +1,78 @@
+\chapter{Calidad de datos e integridad editorial ante la IA}
+
+\section{Impacto de las alucinaciones de IA en la calidad de los datos}
+En el mundo de la investigación el prestigio lo es todo. Es un campo en el que se amplía el conocimiento humano y
+se construye una reputación que hay que cuidar. Los 200 casos anuales de fraude académico ponen
+en peligro, no solo la reputación editorial de Springer Nature, sino también el conocimiento científico y a la empresa.
+Por ello, es necesario diseñar un plan de choque que combine tanto estrategias \textit{Inside-Out} como \textit{Outside-In} 
+para proteger la integridad de la base de datos científica y garantizar la calidad de los datos publicados. Por ello, 
+primero hay que analizar el impacto de las alucinaciones de la IA en los siguientes campos:
+\begin{itemize}
+    \item \textbf{Precisión y exactitud:} Aquí se mide el grado en que un dato describe fielmente la realidad o una fuente 
+    verificable \cite{cabanillas_calidad}. Dado que los \textit{LLM} son modelos no deterministas,
+     las alucinaciones del modelo fabrican artículos, autores o resultados imaginarios. Al añadirlo en libros y revistas
+      de \textit{Springer Nature}, el dato pierde su fundamento, rompiendo la verificabilidad y contagiando
+      a futuras investigaciones.
+    
+    \item \textbf{Validez:} Se ha de comprobar si el dato cumple con los tipos, formatos,etc., que se han definido para
+    el dominio \cite{cabanillas_calidad}. El problema es que no se pueden verificar con una simple 
+     validación sintáctica ya que respetan los formatos de citación y se asemejan a las referencias reales,
+      pero  apuntan a registros nulos, combinaciones irreales o \textit{DOI} inexistentes.
+    
+    \item \textbf{Credibilidad:} Recogida por la OCDE junto con el concepto organizativo de confianza en el dato 
+    \cite{cabanillas_calidad}, refleja la percepción de los usuarios de la veracidad y fiabilidad de la información. 
+    Los 200 casos anuales cuestionan la eficacia de la revisión por pares, así como la propia credibilidad de la editorial.
+\end{itemize}
+
+\section{Plan de choque: metodologías \textit{Inside-Out} y \textit{Outside-In}}
+Para poder recuperar la confianza y el prestigio, es necesario hacer un plan de choque que asegure que 
+los datos sean reales pero no bloquee el flujo editorial. Este plan será coordinado por el Comité de Calidad de Datos
+\cite{cabanillas_calidad,loshin2010}. La estrategia \textit{Inside-Out} es preventiva al auditar los metadatos internos 
+masivamente y rápida, mientras que la vía \textit{Outside-In} recoge todas las anomalías detectadas tras la publicación 
+para poder dar \textit{feedback}, tal y como se ve en la figura \ref{fig:plan_choque}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth,keepaspectratio]{figures/preg2.png}
+    \caption{Flujo del plan de choque con metodologías \textit{Inside-Out} y \textit{Outside-In}.}
+    \label{fig:plan_choque}
+    \fuente{Elaboración propia.}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{$I$ - Perfilado (\textit{Inside-Out}):} Los encargados de este proceso
+    son los \textit{Data Stewards} y el equipo de ingeniería de datos \cite{cabanillas_calidad}. En este proceso 
+    se auditan los metadatos, ejecutando 
+    \textit{pipelines} automatizados para el perfilado de los datos (\textit{data profiling}) comprobando las
+    referencias con APIs externas como \textit{Crossref} o \textit{ORCID}. En caso de que los datos no sean correctos,
+    el documento es bloqueado y se genera un informe. Una métrica que se podría usar es el control sobre los DOIs y un timeout frente a las APIs externas.
+    
+    \item \textbf{$II$ — \textit{Feedback} posterior (\textit{Outside-In}):} Esta fase es supervisada por el equipo 
+    editorial. Se debe crear una plataforma donde los usuarios puedan reportar errores en los artículos publicados,
+    estos deberán ir acompañados de un protocolo para cada tipo de error y gravedad ocurrida \cite{cabanillas_calidad,loshin2010}.
+    Un ejemplo de las gravedades pordrían ser: \textit{grave} gran parte del artículo ha sido alucinado por la IA, \textit{medio} existen referencias alucinadas,
+    \textit{leve} solo hay pequeños errores tipográficos.
+    Tras esto, se debe crear un flujo que sustituya las \textit{expressions of concern} por correcciones validadas. Además
+    de incluir los patrones al algoritmo de la Fase $I$ para detectar futuros casos similares.
+\end{itemize}
+
+\section{Rendición de cuentas (\textit{accountability}) y responsabilidades}
+Teniendo en cuenta que los \textit{LLM} son modelos de caja negra que sirven como apoyo a la toma de decisiones,
+es inconcebible que se le pueda atribuir la responsabilidad de las alucinaciones que se introducen en los archivos
+al algoritmo y no a las personas que han hecho uso de ella ni a los revisores de \textit{Springer Nature} por no 
+detectarlas, cayendo la culpa en la persona jurídica \cite{pita2025etica,dignum2019}. Tanto la gobernanza ética como
+la regulación europea sobre el uso de la IA (\textit{AI Act}) apoyan esta idea \cite{aiact2024}. Según ellos,
+la rendición de cuentas recae sobre las personas, jurídicas o físicas, que entrenan, despliegan o validan resultados con la IA. Es clave diferenciar
+entre responsabilidad epistémica que es aquella que recae en los editores y supervisores y la responsabilidad legal que recae en la persona jurídica
+ \textit{Springer Nature} \cite{pita2025etica,dignum2019}.
+Aunque la realmente la responsabilidad cae en estas tres partes
+
+\begin{itemize}
+    \item \textbf{Autores:} Tienen la responsabilidad de declarar el uso de la IA y de haber verificado los datos manualmente.
+    \item \textbf{Revisores en revisión por pares (\textit{peer review}):}  Deben ser diligentes y críticos
+    en la revisión científica. Por ello, deben contrastar la coherencia de los textos y referencias, avisando al editor
+    sobre cualquier sospecha.
+    \item \textbf{Editorial (\textit{Springer Nature}):} Publicar artículos en la empresa es un acto de confianza.
+    La empresa es responsable institucionalmente de la calidad de los datos y de la gobernanza. Las políticas y decisiones
+    tomadas deben ser vinculantes y la editorial debe adaptar las herramientas necesarias para asegurar la integridad de los datos.
+\end{itemize}

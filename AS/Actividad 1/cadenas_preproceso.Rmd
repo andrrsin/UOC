@@ -1,0 +1,381 @@
+---
+title: "PEC1 Andrés Cadenas Blanco"
+output:
+  pdf_document: default
+  html_notebook: default
+---
+
+# Apartado 1 - Estructura de los Datos
+
+## Apartado 1.1 Carga y revisión inicial
+
+En este archivo existe un total de **9 columnas**. Por otro lado, existen un **total de 768 filas**, de las cuales **no existen duplicados ni valores NA.** Las variables son:
+
+- Pregnancies - integer
+
+- Glucose - integer
+
+- BloodPressure - integer
+
+- SkinThickness - integer
+
+- BMI - numeric
+
+- DiabetesPedigreeFunction - numeric
+
+- Age - integer
+
+- Outcome - integer
+
+Aunque parece que no hay problemas en la calidad de los datos a primera vista, si nos apoyamos en los criterios de verificación de las variables, vemos como *Glucose,BloodPressure,SkinThickness, Insulin y BMI* muestran tener mínimos de 0 cuando eso es imposible. Por ello, ahí está el principal fallo de calidad.
+
+Tras analizar todo esto, podemos ver el resumen descriptivo siguiente:
+
+| Data | Pregnancies | Glucose | Blood Pressure | Skin Thickness | Insulin | BMI | DPF | Age | Outcome |
+|:-------|:-------|:-------|:-------|:-------|:-------|:-------|:-------|:-------|:-------|
+| **Min.** | 0 | 0 | 0 | 0 | 0 | 0 | 0.078 | 21 | 0 |
+| **Q1** | 1 | 99 | 62 | 0 | 0 | 27.3 | 0.244 | 24 | 0 |
+| **Med.** | 3 | 117 | 72 | 23 | 30.5 | 32 | 0.373 | 29 | 0 |
+| **Mean** | 3.845 | 120.9 | 69.11 | 20.54 | 79.8 | 31.99 | 0.472 | 33.24 | 0.35 |
+| **Q3** | 6 | 140.2 | 80 | 32 | 127.2 | 36.6 | 0.626 | 41 | 1 |
+| **Max** | 17 | 199 | 122 | 99 | 846 | 67.1 | 2.42 | 81 | 1 |
+
+# Apartado 2 - Calidad y preparación de los Datos
+
+## Apartado 2.1​Variables cuantitativas
+
+En total de las 768 filas, para cada variable hemos observado el siguiente número de 0s que han sido cambiados a NA:
+
+| Variable      | Nº de filas | \% del total |
+|:--------------|:------------|:-------------|
+| Glucose       | 5           | 0.65%        |
+| BloodPressure | 35          | 4.56%        |
+| SkinThickness | 227         | 29.56%       |
+| Insulin       | 374         | 48.70%       |
+| BMI           | 11          | 1.43%        |
+
+## Apartado 2.2 Variable Cualitativa: Outcome
+
+Tras transformar la variable Outcome a variable categórica, las frecuencias quedan:
+
+| Frecuencia | No   | Yes  |
+|------------|------|------|
+| Absoluta   | 500  | 268  |
+| Relativa   | 0.65 | 0.35 |
+
+## Apartado 2.3 Creación de una variable categórica derivada
+
+En cuanto a los grupos de edad, se puede observar una tendencia que coincide perfectamente con lo esperado en la diabetes tipo 2. El grupo de jovenes presenta diabetes en alrededor del 21% de la muestra, mientras que según aumenta la edad va aumentando el %, hasta estabilizarse alrededor del 50% lo cual es lo esperable. Curiosamente, debería de ser un poco mayor el % en el grupo de mayores de 49, pero no se aleja de lo esperado.
+
+- **Menores de 30:** 396 del total, de ellos 21.21% tiene diabetes.
+
+- **De 30 a 49 años:** 283 del total, de ellos el 49.82% tiene diabetes.
+
+- **Mayores de 49:** 89 del total , de ellos el 48.31% tiene diabetes.
+
+# Apartado 3 - Valores Extremos
+
+## Apartado 3.1 Índice de Masa Corporal (BMI)
+
+![](images/clipboard-740740259.png)
+
+En el contexto sanitario no veo correcto eliminar a esas personas, ya que aunque en otros casos los outliers puedan suponer un error. En este caso, representan a un paciente con una patología real. Por ello, es interesante precisamente mantenerlos y analizarlos. El eliminarlos, nos daría sesgo de selección al eliminar a los pacientes con obesidad y además perderiamos la varianza al bajarla artificialmente. A continuación, podemos observar los datos que son valores extremos:
+
+| Pregnancies | Glucose | Blood Pressure | Skin Thickness | Insulin | BMI | DPF | Age | Outcome | Age Group |
+|-------:|-------:|-------:|-------:|-------:|-------:|-------:|-------:|:-------|:-------|
+| 0 | 162 | 76 | 56 | 100 | 53.2 | 0.759 | 25 | Yes | Menores de 30 |
+| 1 | 88 | 30 | 42 | 99 | 55.0 | 0.496 | 26 | Yes | Menores de 30 |
+| 0 | 129 | 110 | 46 | 130 | 67.1 | 0.319 | 26 | Yes | Menores de 30 |
+| 11 | 135 | NA | NA | NA | 52.3 | 0.578 | 40 | Yes | 30-49 |
+| 0 | 165 | 90 | 33 | 680 | 52.3 | 0.427 | 23 | No | Menores de 30 |
+| 5 | 115 | 98 | NA | NA | 52.9 | 0.209 | 28 | Yes | Menores de 30 |
+| 0 | 180 | 78 | 63 | 14 | 59.4 | 2.420 | 25 | Yes | Menores de 30 |
+| 3 | 123 | 100 | 35 | 240 | 57.3 | 0.880 | 22 | No | Menores de 30 |
+
+## Apartado 3.2 Insulina
+
+![](images/clipboard-2536899115.png)
+
+Son consideradas un total de 24 casos como valores extremos, de ellos los 10 con mayor valor de insulina son:
+
+| Age |  BMI | Glucose | Insulin | Outcome |
+|----:|-----:|--------:|--------:|:--------|
+|  59 | 30.1 |     189 |     846 | Yes     |
+|  31 | 36.7 |     197 |     744 | No      |
+|  23 | 52.3 |     165 |     680 | No      |
+|  52 | 28.7 |     124 |     600 | Yes     |
+|  28 | 42.4 |     172 |     579 | Yes     |
+|  34 | 38.7 |     155 |     545 | No      |
+|  53 | 30.5 |     197 |     543 | Yes     |
+|  25 | 38.7 |     155 |     540 | Yes     |
+|  26 | 43.3 |     181 |     510 | Yes     |
+|  46 | 34.0 |     155 |     495 | Yes     |
+
+Al analizar la media y la mediana obtenemos los siguientes valores:
+
+- Media: 155.548
+
+- Mediana: 125
+
+Al analizar esos resultados podemos observar como la media se desplaza hacía números superiores dado que los valores extremos otorgan mayor peso y solo existen por encima de la mediana. De ahí esa desviación que se aprecia.
+
+# Apartado 4 Correlaciones
+
+## Apartado 4.1 Matriz de Correlaciones
+
+![](images/clipboard-3628169665.png)
+
+Con la matriz de correlación podemos observar ciertos aspectos interesantes. Algunos no son relacionados con la diabetes, como puede ser la realción entre la edad y el número de embarazos o la densidad de la piel y el indice de masa corporal. Sin embargo, podemos observar la glucosa y la insulina están muy relacionadas o como lo más relacionado a la diabetes es la cantidad de azucar en el paciente, con la correlación de 0.49. Esto se analiza en mayor profundidad en el siguiente apartado.
+
+## Apartado 4.2 Correlaciones con el diagnóstico de diabetes
+
+Como podemos observar en base al resultado, la correlación absoluta mayor es la glucosa. Tanto para este caso como para los anteriores mencionados en el apartado 4.1. No podemos determinar que una sea causa de otra o viceversa, ya que la correlación simplemente muestra que una variable tiende a subir o bajar de manera proporcional a la otra. Es información muy útil. Pero para ver las causas hay que seguir investigando.
+
+| Variable                 | Correlacion | Correlacion_Absoluta |
+|:-------------------------|:------------|:---------------------|
+| Glucose                  | 0.4946503   | 0.4946503            |
+| BMI                      | 0.3136805   | 0.3136805            |
+| Insulin                  | 0.3034543   | 0.3034543            |
+| SkinThickness            | 0.2594914   | 0.2594914            |
+| Age                      | 0.2383560   | 0.2383560            |
+| Pregnancies              | 0.2218982   | 0.2218982            |
+| DiabetesPedigreeFunction | 0.1738441   | 0.1738441            |
+| BloodPressure            | 0.1705893   | 0.1705893            |
+
+# Apartado 5 Imputación
+
+Debemos imputar un total de 11 valores, de los cuales ninguno se ha perdido tras aplicar kNN, los cambios pueden ser vistos aqui:
+
+| Observación | Pregnancies | Glucose | BloodPressure | DiabetesPedigreeFunction | Age | BMI |
+|:----------|:----------|:----------|:----------|:----------|:----------|:----------|
+| 10 | 8 | 125 | 96 | 0.232 | 54 | 37.6 |
+| 50 | 7 | 105 | NA | 0.305 | 24 | 29.8 |
+| 61 | 2 | 84 | NA | 0.304 | 21 | 23.5 |
+| 82 | 2 | 74 | NA | 0.102 | 22 | 23.5 |
+| 146 | 0 | 102 | 75 | 0.572 | 21 | 39.4 |
+| 372 | 0 | 118 | 64 | 1.731 | 21 | 30.5 |
+| 427 | 0 | 94 | NA | 0.256 | 25 | 25.0 |
+| 495 | 3 | 80 | NA | 0.174 | 22 | 23.5 |
+| 523 | 6 | 114 | NA | 0.189 | 26 | 25.2 |
+| 685 | 5 | 136 | 82 | 0.640 | 69 | 32.0 |
+| 707 | 10 | 115 | NA | 0.261 | 30 | 30.0 |
+
+Las variables auxiliares son útiles ya que si las correlaciones con la variable objetivo son aceptables, nos pueden dar unos resultados más precisos. Esto precisamente, hace que pueda ser mejor que aplicarle el valor medio. Si las correlaciones entre variables son fuertes, el valor imputado se va a aproximar más al valor que tendría esa persona que poner la media ignorando las relaciones de esa fila.
+
+# Apartado 6 Tabla Resumen
+
+Tabla con las medias (No Robusto) y medianas (Robusto) ordenadas por outcome.
+
+| Type        | Outcome | Glucose | BMI   | Age   |
+|:------------|:--------|:--------|:------|:------|
+| Media       | No      | 110.64  | 30.83 | 31.25 |
+| **Mediana** | No      | 107.00  | 30.10 | 27.00 |
+| Media       | Yes     | 142.32  | 35.36 | 37.05 |
+| **Mediana** | Yes     | 140.00  | 34.25 | 36.00 |
+
+Tabla de desviación estándar y desviación absoluta respecto de la mediana.
+
+| Type     | Outcome | Glucose | BMI  | Age   |
+|:---------|:--------|:--------|:-----|:------|
+| Std.     | No      | 24.78   | 6.56 | 11.68 |
+| **MAD.** | No      | 23.72   | 7.12 | 7.41  |
+| Std.     | Yes     | 29.60   | 6.61 | 11.01 |
+| **MAD.** | Yes     | 34.84   | 5.56 | 11.86 |
+
+El cambio más drástico se puede observar en la glucosa donde los pacientes sin diabetes rondan de media 111 mg/dl y de mediana 107 mg/dl frente a los 142 mg/dl de media y 140 de mediana de los pacientes con diabetes.
+
+Al analizar la muestra global, obtenemos los siguientes resultados para la glucosa: la media (121.69) y la desviación estándar (30.54) son notablemente superiores a la mediana (117) y al MAD (29.65)
+
+Por otro lado, observamos como las medidas no robustas tienden a tener valores superiores que las robustas debido a la asimetría positiva de los valores extremos que hablamos en el apartado 3. Esto se debe a que la media es un valor altamente sensible a valores atípicos, entonces se genera el cambio. Por ejemplo, la media de edad frente a la mediana de los que no tienen diabetes cambia drásticamente.
+
+El principal problema de calidad detectado ha sido los valores imposibles en variables como la Glucosa, la Insulina y el BMI, los cuales realmente eran datos perdidos (NA). Las decisiones tomadas ha sido, la imputación del BMI en los valores resultantes de esos datos perdidos, así como conservar los valores extremos con el fin de poder representar a la mayor parte de población.
+
+# Anexo I: Código del Ejercicio
+
+## Apartado 1
+
+### Apartado 1.1
+
+```{r}
+diabetes <- read.csv("diabetes.csv", stringsAsFactors = FALSE)
+str(diabetes) 
+dim(diabetes) 
+sum(duplicated(diabetes)) 
+any(is.na(diabetes)) 
+summary(diabetes) 
+```
+
+## Apartado 2
+
+### Apartado 2.1
+
+```{r}
+
+cs_objetivo <- c("Glucose", "BloodPressure", "SkinThickness", "Insulin", "BMI")
+
+ceros <- sapply(diabetes[cs_objetivo], function(x) sum(x == 0, na.rm = TRUE))
+print(ceros)
+print((ceros/768)*100)
+
+diabetes[cs_objetivo] <- lapply(diabetes[cs_objetivo], function(x) ifelse(x == 0, NA, x))
+
+```
+
+### Apartado 2.2
+
+```{r}
+diabetes$Outcome <- factor(diabetes$Outcome, 
+                               levels = c(0, 1), 
+                               labels = c("No", "Yes"))
+frec_abs <- table(diabetes$Outcome)
+print(frec_abs)
+print(prop.table(frec_abs))
+
+str(diabetes)
+```
+
+### Apartado 2.3
+
+```{r}
+diabetes$AgeGroup <- cut(diabetes$Age, 
+                         breaks = c(-Inf, 29, 49, Inf), 
+                         labels = c("Menores de 30", "30-49", "50 o más"))
+
+print(table(diabetes$AgeGroup))
+print(prop.table(table(diabetes$AgeGroup, diabetes$Outcome), margin = 1) * 100)
+```
+
+## Apartado 3
+
+### Apartado 3.1
+
+```{r}
+boxplot(diabetes$BMI, 
+        main = "Índice de Masa Corporal (BMI)", 
+        ylab = "BMI")
+valores_extremos <- boxplot.stats(diabetes$BMI)$out
+print(valores_extremos)
+
+
+diabetes[which(diabetes$BMI %in% valores_extremos), ]
+```
+
+### Apartado 3.2
+
+```{r}
+boxplot(diabetes$Insulin, 
+        main = "Insulina", 
+        ylab = "Insulin")
+
+
+print(length(boxplot.stats(diabetes$Insulin)$out))
+
+head(diabetes[order(diabetes$Insulin, decreasing = TRUE), ]
+[, c("Age", "BMI", "Glucose", "Insulin", "Outcome")], 10)
+
+
+
+media_insulina <- mean(diabetes$Insulin, na.rm = TRUE)
+mediana_insulina <- median(diabetes$Insulin, na.rm = TRUE)
+
+print(paste("Media:", media_insulina))
+print(paste("Mediana:", mediana_insulina))
+
+```
+
+## Apartado 4
+
+### Apartado 4.1
+
+```{r}
+library(corrplot)
+
+diabetes$Outcome_num <- as.numeric(diabetes$Outcome) - 1
+vars_cor <- c("Pregnancies", "Glucose", "BloodPressure", "SkinThickness", 
+              "Insulin", "BMI", "DiabetesPedigreeFunction", "Age", "Outcome_num")
+
+
+matriz_cor <- cor(diabetes[, vars_cor], use = "pairwise.complete.obs")
+
+
+corrplot(matriz_cor, 
+         method = "circle",      
+         type = "upper",         
+         tl.col = "black",       
+         tl.cex = 0.8,           
+         addCoef.col = "black",  
+         number.cex = 0.7)       
+```
+
+### Apartado 4.2
+
+```{r}
+
+cor_outcome <- matriz_cor[, "Outcome_num"]
+
+cor_outcome <- cor_outcome[names(cor_outcome) != "Outcome_num"]
+
+
+tabla_cor <- data.frame(
+  Variable = names(cor_outcome),
+  Correlacion = cor_outcome,
+  Correlacion_Absoluta = abs(cor_outcome)
+)
+
+
+tabla_cor <- tabla_cor[order(tabla_cor$Correlacion_Absoluta, decreasing = TRUE), ]
+rownames(tabla_cor) <- NULL #
+
+print(tabla_cor)
+```
+
+## Apartado 5
+
+```{r}
+library(VIM)
+
+num_nas_bmi <- sum(is.na(diabetes$BMI))
+print(paste("Valores de BMI a imputar:", num_nas_bmi))
+
+
+filas_imputadas <- which(is.na(diabetes$BMI))
+
+diabetes_imp <- kNN(diabetes, 
+                    variable = "BMI", 
+                    dist_var = c("Pregnancies", "Glucose", "BloodPressure", "DiabetesPedigreeFunction", "Age"), 
+                    k = 5,
+                    imp_var = FALSE)
+
+bmi_imputados <- diabetes_imp[filas_imputadas, c("Pregnancies", "Glucose", "BloodPressure", "DiabetesPedigreeFunction", "Age", "BMI")]
+print("Observaciones con el valor de BMI imputado:")
+print(bmi_imputados)
+
+print(paste("Valores perdidos en BMI tras la imputación:", sum(is.na(diabetes_imp$BMI))))
+
+diabetes$BMI <- diabetes_imp$BMI
+
+write.csv(diabetes, file = "cadenas_blanco_andres_imputado.csv", row.names = FALSE)
+```
+
+## Apartado 6
+
+```{r}
+# Media
+aggregate(cbind(Glucose, BMI, Age) ~ Outcome, data = diabetes, FUN = mean, na.rm = TRUE)
+
+# Mediana
+aggregate(cbind(Glucose, BMI, Age) ~ Outcome, data = diabetes, FUN = median, na.rm = TRUE)
+
+# Dispersión no robusta
+aggregate(cbind(Glucose, BMI, Age) ~ Outcome, data = diabetes, FUN = sd, na.rm = TRUE)
+
+# Dispersión robusta
+aggregate(cbind(Glucose, BMI, Age) ~ Outcome, data = diabetes, FUN = mad, na.rm = TRUE)
+
+mean(diabetes$Glucose, na.rm = TRUE)
+median(diabetes$Glucose, na.rm = TRUE)
+sd(diabetes$Glucose, na.rm = TRUE)
+mad(diabetes$Glucose, na.rm = TRUE)
+
+
+```

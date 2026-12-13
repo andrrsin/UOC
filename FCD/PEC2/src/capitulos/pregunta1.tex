@@ -1,0 +1,73 @@
+\chapter{Privacidad por defecto y cumplimiento legal}
+
+\section{Evaluación del ciclo de captura de datos y omisión del PIA}
+El caso \textit{Lee v. Springer Nature America, Inc.} muestra lo que puede ocurrir a una prestigiosa empresa si no tiene cuidado con la planificación 
+y el tratamiento de los datos. En este caso, la demanda se centra en cómo, aunque los datos no incluían nombres reales directamente, el uso de 
+\textit{Meta Pixel} en la web rompía la privacidad de los usuarios al filtrar la URL del vídeo junto con el \textit{Facebook ID} de cada usuario, lo que permitía 
+identificarlos y violar sus derechos. Para evitar situaciones como estas y no depender de la buena fe de los usuarios en no denunciar a la empresa, es 
+necesario aplicar correctamente los principios de privacidad por defecto y proactividad desde el inicio del diseño, arraigados en una estrategia
+ de gobernanza del dato mediante un Análisis de Impacto en la Privacidad (PIA) \cite{cabanillas_seguridad, danezis2014}.
+
+Antes de abordar cómo proteger a la empresa ante futuros problemas legales, es necesario analizar paso a paso qué falló en el ciclo de vida de los datos 
+en la reciente denuncia, basándonos en el módulo de Seguridad y privacidad de datos \cite{cabanillas_seguridad}. Primero, Springer Nature implementa 
+\textit{Meta Pixel} en su web para analizar las interacciones de los usuarios sin realizar previamente un PIA que evalúe los riesgos de dicho despliegue,
+ incumpliendo un requisito previo indispensable antes de activar cualquier mecanismo de captación \cite{ico_consent}. Esto vulnera claramente el principio
+  de ser proactivo y no reactivo. Si se hubiese realizado el PIA, se habría podido mapear la normativa vigente hacia requisitos técnicos de diseño 
+  \cite{danezis2014}, detectando el riesgo de vinculabilidad entre el vídeo y el identificador de Facebook. 
+
+Después, también se vulnera la privacidad por defecto al no ejecutar un plan de mitigación de riesgos ni incorporar tecnologías de mejora de la privacidad 
+en la arquitectura del sistema \cite{danezis2014}. Esto generó lo opuesto a la privacidad como ajuste predeterminado, ya que los usuarios no tenían forma 
+de evitar que sus datos fueran filtrados y vinculados a su identidad. Por último, la empresa vulneró el derecho a la autodeterminación informativa 
+\cite{cabanillas_seguridad}. Introducir \textit{Meta Pixel} rompió las tres facultades que garantizan el control del usuario sobre su información:
+
+\begin{itemize}
+    \item \textbf{Recolección:} Los datos de los usuarios se recolectaban sin un consentimiento informado y explícito formulado en un lenguaje claro,
+     entrando en prácticas de diseño dañinas para el usuario \cite{ico_consent}.
+    \item \textbf{Uso:} No se informaba a los usuarios de que los datos iban a destinarse a un uso secundario, incumpliendo la exigencia 
+    de lograr un consentimiento específico y separado para fines de publicidad personalizada \cite{cabanillas_seguridad, ico_consent}.
+    \item \textbf{Divulgación:} Al ceder los datos a \textit{Meta}, los usuarios perdían el control efectivo sobre su información, al no disponer
+     de un mecanismo accesible para controlar su consentimiento ni garantizarse la comunicación con terceros para el tratamiento de los datos \cite{ico_consent}.
+\end{itemize}
+
+
+\section{Comparativa normativas Estados Unidos frente a Europa}
+Para poder analizar la comparativa entre la normativa estadounidense y europea, es necesario fijarse en tres ejes: el proveedor de los servicios de vídeo,
+el consentimiento explícito y los derechos de los usuarios, los cuales se agrupan en la tabla \ref{tab:comparativa_eeuu_ue} y se analizarán sus contenidos en profundidad en la misma.
+\begin{table}[htbp]
+    \centering
+    \caption{Comparativa entre Estados Unidos y Europa sobre servicios de vídeo y protección de datos. }
+    \label{tab:comparativa_eeuu_ue}
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabularx}{\textwidth}{
+        >{\raggedright\arraybackslash}p{3.2cm}
+        >{\raggedright\arraybackslash}X
+        >{\raggedright\arraybackslash}X
+    }
+        \toprule
+        \textbf{Criterio} & \textbf{Jurisdicción Americana (VPPA)} & \textbf{Jurisdicción Europea (GDPR)} \\
+        \midrule
+        \textbf{Consideración legal del proveedor de vídeo} & Enfoque basado en sectores (18 U.S.C. \S~2710), obliga
+        al \textit{video tape service provider} a asegurar la privacidad de los usuarios. Esta figura es la que aplica para
+         el caso de \textit{Springer Nature}, ya que se aplica a aquellas empresas con vídeos incrustados en sus webs \cite{krueger2025}. & 
+        El GDPR es el reglamento europeo que aplica en este caso, busca tratar el problema de manera horizontal y generalizada entre sectores,
+        eso hace que no exista ninguna figura legal concreta para proveedores de vídeo. Sí que menciona que toda web que capture o
+        ceda identificadores en línea como píxeles o \textit{cookies} es responsable de cuál es el tratamiento que reciben dichos datos \cite{gdpr2016}. \\
+        \midrule
+        \textbf{Requisitos de consentimiento explícito} & 
+        Exige un consentimiento informado y escrito o por correo electrónico, mostrando de manera distinta y separada de los otros documentos legales. 
+        La vigencia límite de los datos es de 2 años, o hasta que el usuario retire su consentimiento (enmienda H.R.~6671) \cite{davis2012}. & 
+        Exige un consentimiento previo, libre, específico, informado e inequívoco mediante una acción de consentimiento antes de activar el \textit{píxel} 
+        (GDPR, arts.~4.11 y 7; Directiva \textit{ePrivacy}, art.~5.3). Este consentimiento ha de ser granular para cada finalidad, sin casillas premarcadas y revocable \cite{gdpr2016}. \\
+        \midrule
+        \textbf{Derechos de los usuarios} & 
+        Prohibición de la divulgación de los datos a terceros sin consentimiento, destrucción obligatoria cuando ya no sea 
+        necesario (máx. 1 año) y acción privada colectiva (\textit{class action}) con indemnización mínima de 2.500\,\$ por infracción \cite{gocher2025}. &
+        Catálogo de derechos fundamentales (GDPR, arts. ~15--22), acceso a los datos y rectificación de los datos y revocación del consentimiento, derecho
+        al olvido, junto a una limitación, portabilidad y oposición al perfilado publicitario, tutelado por las autoridades pertinentes \cite{cabanillas_seguridad}. \\
+        \bottomrule
+    \end{tabularx}
+    \fuente{Elaboración propia.}
+\end{table}
+
+Ahora que se ha explicado los motivos y leyes que aplican a este problema, se propone el plan en el capítulo \ref{cap3} para que 
+\textit{Springer Nature} pueda cumplir con la normativa vigente y evitar futuras demandas.

@@ -1,0 +1,583 @@
+---
+title: "Actividad 2: Análisis descriptivo e inferencial sobre Diabetes"
+subtitle: "Análisis Estadístico"
+author: "Andrés Cadenas Blanco (acadenasb@uoc.edu)"
+date: "Semestre 2026.1"
+lang: es
+output:
+  pdf_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+    latex_engine: xelatex
+  html_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+    theme: flatly
+    highlight: textmate
+---
+
+```{r setup, include=FALSE}
+# Esto hace que no se muestre el código
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+
+# Imports
+library(dplyr)
+library(ggplot2)
+library(knitr)
+
+diabetes_clean <- read.csv("diabetes_clean.csv")
+diabetes_trial <- read.csv("diabetes_trial.csv")
+
+pval_texto <- function(p) {
+  ifelse(p < 0.0001, " <0.0001", sprintf(" %.4f", p))
+}
+```
+\newpage
+# Resumen Ejecutivo {-}
+Este estudio busca aplicar estadística inferencial sobre el conjunto de datos Pima Indians Diabetes,
+ con el objetivo de analizar diversas variables clínicas y su relación con la diabetes. Durante el análisis se aplicará un nivel
+ de significación $\alpha = 0.05$. Algunas técnicas empleadas son contrastes de hipótesis paramétricos y no paramétricos. 
+Los resultados muestran estrechas relaciones con el BMI, tener 30 años o más y un mayor número de embarazos los cuales
+tienen  una relación significativa con la diabetes.
+
+# Introducción
+La diabetes es una enfermedad crónica que afecta a millones de personas en el mundo y que genera graves problemas a aquellos que la padecen. 
+Esta enfermedad se caracteriza por la incapacidad del cuerpo de controlar los niveles de glucosa e insulina en la sangre. El objetivo de este
+estudio es analizar la relacion entre la diabetes y diferentes variables relacionadas con el paciente, como el índice de masa corporal,
+la edad u otros factores de riesgo. Es importante tener en cuenta que salvo que se exprese lo contrario, el nivel de significancia para las hipótesis
+se establecerá en 0.05. Por ello, se plantean las siguientes líneas de investigación:
+
+1. **¿La media de BMI es mayor en las personas con diabetes que en las personas sin diabetes?**
+2. **¿La proporción de personas con diabetes es mayor en el grupo de personas de 30 años o más que en el grupo de menores de 30 años?**
+3. **¿Existe asociación entre el número de embarazos y la diabetes?**
+4. **¿La intervención sobre estilos de vida durante 3 meses mejora los niveles de glucosa en sangre?**
+
+# Metodología
+
+## Conjunto de datos
+Los datos principales utilizados en el estudio provienen del dataset *Pima Indians
+Diabetes Database*, recoge distinta información del paciente y muestra si padecen diabetes 
+mediante la columna `Outcome`. El conjunto contiene `r ncol(diabetes_clean)` variables repartidas 
+en `r nrow(diabetes_clean)` filas.
+
+Además, se utiliza `diabetes_trial` otro dataset de apoyo que contiene datos emparejados.
+Este otro dataset contiene `r ncol(diabetes_trial)` variables repartidas en `r nrow(diabetes_trial)` filas.
+Esto se usará para responder la pregunta 4.
+
+```{r a2.1.c1}
+resumen_datos <- function(df) {
+  do.call(rbind, lapply(names(df), function(v) {
+    x <- df[[v]]
+    if (is.numeric(x)) {
+      tc <- sprintf("%.2f | %.2f", mean(x, na.rm = TRUE), median(x, na.rm = TRUE))
+      disp <- sprintf("%.2f | %.2f", sd(x, na.rm = TRUE), IQR(x, na.rm = TRUE))
+    } else {
+      tc <- paste("Moda:", names(sort(table(x), decreasing = TRUE))[1])
+      disp <- "—"
+    }
+    data.frame(
+      Variable = v,
+      Tipo = class(x)[1],
+      NAs = sum(is.na(x)),
+      `Media | Mediana` = tc,
+      `DE | IQR` = disp,
+      check.names = FALSE
+    )
+  }))
+}
+```
+
+```{r a2.1.c2}
+knitr::kable(resumen_datos(diabetes_clean),
+  booktabs = TRUE,
+  caption = "Características descriptivas de diabetes_clean.csv",
+  longtable = FALSE
+)
+```
+
+```{r a2.1.c3}
+knitr::kable(resumen_datos(diabetes_trial),
+  booktabs = TRUE,
+  caption = "Características descriptivas de diabetes_trial.csv",
+  longtable = FALSE
+)
+```
+
+## Hipótesis estadísticas
+Dadas las preguntas a investigar, se plantean las siguientes hipótesis nulas y alternativas:
+
+1. **BMI y diabetes**: La media del índice de masa corporal es mayor en las personas con diabetes que en las personas sin diabetes.
+   - $H_0: \mu_{Yes} = \mu_{No}$
+   - $H_1: \mu_{Yes} > \mu_{No}$
+
+2. **Proporción de diabetes según el grupo de edad**: Se compara unilateralmente la proporcion de personas con diabetes:
+    - $H_0: p_{>=30} = p_{<30}$
+    - $H_1: p_{>=30} > p_{<30}$
+
+3. **Número de embarazos y diabetes**: La proporción de embarazos y padecer diabetes es independiente en cada grupo:
+    - $H_0: p_{0} = p_{1\text{--}5} = p_{6+} \qquad$
+    - $H_1: \text{Al menos una proporción es diferente}$
+
+4. **Intervención sobre estilos de vida**: Sea $\mu_d = \mu_{\text{después}} - \mu_{\text{antes}}$ la media de la población 
+de las parejas de glucosa. Una mejora implica reducción de glucosa:
+    - $H_0: \mu_d = 0$
+    - $H_1: \mu_d < 0$
+
+## Métodos de análisis de los datos
+Para poder rechazar la hipótesis nula, es útil recordar que $p<\alpha$ y que $\alpha = 0.05$. Además, a fin de asegurar la reproducibilidad 
+de los datos, para cada pregunta de investigación se hara:
+
+1. **BMI y diabetes**: Se realizará un contraste paramétrico unilateral por la derecha de dos muestras independientes 
+sobre la media. Como ambos grupos tienen más de 30 muestras, según el teorema del límite central, se puede asumir
+que los datos siguen la distribución normal. Después se comprobará la homogeneidad mediante un test F bilateral. 
+A continuación, se aplica t-student con varianzas combinadas. En caso de que el test F no se cumpla, se hará una corrección
+de Welch sobre las varianzas.
+
+2. **Proporción de diabetes según el grupo de edad**: El test se compondrá de un contraste unilateral por la derecha sobre 
+las proporciones de muestras independientes basadas en la aproximación a la normal. En el código, se comprobará
+que la muestra sea lo suficientemente grande en ambos grupos y por último, se aplicará una proporción agrupada ($\hat{p} = (x_1 + x_2)/(n_1 + n_2)$)
+
+
+3. **Embarazos y diabetes**: Primero, se crea la tabla de contingencia de las frecuencias. Después se aplicará
+el test de $\chi^2$ de independencia de Pearson. Por último, se comprobará que el 80% de las frecuencias esperadas 
+sean mayores de 5 y que ninguna sea menor de 1.
+
+4. **Intervención de la glucosa**: Se emplea un contraste unilateral por la izquierda para dos muestras emparejadas, 
+esto resulta en $d_i = \text{Glucose3M}_i - \text{Glucose}_i$. Como n es menor que 30, el teorema de limite central
+no se puede aplicar. Por ello, la normalidad se comprueba mediante el test de Shapiro-Wilk. En caso de ser normal,
+se aplicará un test t-student de muestras emparejadas, si no, se aplicará la suma de rangos de Wilcoxon.
+
+\newpage
+## Tabla resumen
+
+```{r a2.4.c1}
+tabla_met <- data.frame(
+  Pregunta = c(
+    "1. Media de BMI según diabetes",
+    "2. Proporción de diabetes por edad",
+    "3. Asociación embarazos y diabetes",
+    "4. Efecto intervención en glucosa"
+  ),
+  Hipótesis = c(
+    "$H_0: \\mu_{\\text{Yes}} = \\mu_{\\text{No}}$ vs $H_1:
+    \\mu_{\\text{Yes}} > \\mu_{\\text{No}}$",
+    "$H_0: p_{\\ge 30} = p_{<30}$ vs $H_1: p_{\\ge 30} > p_{<30}$",
+    "$H_0$: Independencia vs $H_1$: Asociación",
+    "$H_0: \\mu_d = 0$ vs $H_1: \\mu_d < 0$"
+  ),
+  Método = c(
+    "Test t independiente (unilateral der., propio)",
+    "Test z de proporciones (unilateral der., propio)",
+    "Test Chi-cuadrado de independencia",
+    "Test t emparejado / Wilcoxon (unilateral izq.)"
+  ),
+  check.names = FALSE
+)
+
+knitr::kable(tabla_met,
+  booktabs = TRUE, longtable = FALSE, escape = FALSE,
+  caption =
+    "Resumen de preguntas de investigación, hipótesis y métodos"
+)
+```
+
+\newpage
+# Resultados
+## BMI y diabetes
+```{r a3.1.c1}
+ttest_independiente <- function(x, y, alfa = 0.05) {
+  n1 <- length(x)
+  n2 <- length(y)
+  m1 <- mean(x)
+  m2 <- mean(y)
+  v1 <- var(x)
+  v2 <- var(y)
+
+  # F test
+  f_obs <- v1 / v2
+  p_var <- 2 * min(pf(f_obs, n1 - 1, n2 - 1), 1 - pf(f_obs, n1 - 1, n2 - 1))
+
+  if (p_var >= alfa) {
+    sp2 <- ((n1 - 1) * v1 + (n2 - 1) * v2) / (n1 + n2 - 2) # Varianza combinada
+    es <- sqrt(sp2 * (1 / n1 + 1 / n2)) # Error Standard
+    gl <- n1 + n2 - 2 # Grados de libertad
+    tipo <- "t-Student (varianzas iguales)"
+  } else {
+    es <- sqrt(v1 / n1 + v2 / n2)
+    gl <- (v1 / n1 + v2 / n2)^2 / ((v1 / n1)^2 /
+                                     (n1 - 1) + (v2 / n2)^2 / (n2 - 1))
+    tipo <- "t de Welch (varianzas distintas)"
+  }
+
+  t_obs <- (m1 - m2) / es # Estadístico t observado (comparr muestras)
+  t_crit <- qt(1 - alfa, df = gl) # Valor crítico t
+  p_val <- pt(t_obs, df = gl, lower.tail = FALSE)
+
+  list(
+    tipo = tipo, n1 = n1, n2 = n2, m1 = m1, m2 = m2,
+    sd1 = sqrt(v1), sd2 = sqrt(v2), p_var = p_var,
+    gl = gl, t_obs = t_obs, t_crit = t_crit, p_val = p_val
+  )
+}
+```
+
+```{r a3.1.c2}
+bmi_si <- na.omit(diabetes_clean$BMI[diabetes_clean$Outcome == "Yes"])
+bmi_no <- na.omit(diabetes_clean$BMI[diabetes_clean$Outcome == "No"])
+res1 <- ttest_independiente(bmi_si, bmi_no)
+```
+
+```{r a3.1.c3}
+ggplot(diabetes_clean, aes(x = Outcome, y = BMI, fill = Outcome)) +
+  geom_boxplot(alpha = 0.75, show.legend = FALSE) +
+  labs(
+    title = "Distribución del BMI según diagnóstico de diabetes",
+    x = "Diabetes (Outcome)", y = "BMI"
+  ) +
+  theme_classic()
+
+tab1 <- data.frame(
+  Métrica = c(
+    "Media BMI - Con Diabetes",
+    "Media BMI - Sin diabetes",
+    "Tamaño muestral (n1 / n2)",
+    "Homocedasticidad (p-valor test F)",
+    "Test aplicado",
+    "Estadístico t observado",
+    "Valor crítico t (95%)",
+    "Valor p"
+  ),
+  Valor = c(
+    sprintf("%.2f (%.2f)", res1$m1, res1$sd1),
+    sprintf("%.2f (%.2f)", res1$m2, res1$sd2),
+    sprintf("%d / %d", res1$n1, res1$n2),
+    sprintf("%.4f", res1$p_var), res1$tipo,
+    sprintf("%.4f (Grados de libertad = %.1f)", res1$t_obs, res1$gl),
+    sprintf("%.4f", res1$t_crit),
+    pval_texto(res1$p_val)
+  )
+)
+knitr::kable(tab1,
+  booktabs = TRUE, longtable = FALSE,
+  caption = "Resultados del test de medias de BMI según diabetes"
+)
+```
+Las personas con diabetes muestran un índice de masa corporal de `r round(res1$m1, 2)`
+algo superior al de quienes no padecen diabetes (`r round(res1$m2, 2)`). Como ambas muestras
+son mayores de 30 ($n_1 = `r res1$n1`$, $n_2 = `r res1$n2`$), se puede asumir normalidad según el teorema del límite central.
+Además, el estadístico t observado es muy superior al valor crítico (`r round(res1$t_obs, 3)` > `r round(res1$t_crit, 3)`), 
+con un valor $p = `r pval_texto(res1$p_val)`$ < 0.05. Gracias a esto entendemos que existe evidencia significativa
+de que el BMI medio es mayor en las personas con diabetes, rechazando $H_0$.
+
+## Proporción de diabetes según el grupo de edad
+
+```{r a3.2.c1}
+proporciones <- function(x1, n1, x2, n2, alfa = 0.05) {
+  p1 <- x1 / n1 # Prporcion
+  p2 <- x2 / n2 # Proporcion 2
+  p_pool <- (x1 + x2) / (n1 + n2) # Proporcion agrupada
+  es <- sqrt(p_pool * (1 - p_pool) * (1 / n1 + 1 / n2)) # Error Standard
+  z_obs <- (p1 - p2) / es # Estadístico z observado
+  z_crit <- qnorm(1 - alfa) # Valor crítico z
+  p_val <- pnorm(z_obs, lower.tail = FALSE)
+  # Muestra grande
+  cond_ok <- all(c(n1 * p1, n1 * (1 - p1), n2 * p2, n2 * (1 - p2)) >= 5)
+
+  list(
+    p1 = p1, p2 = p2, n1 = n1, n2 = n2, cond_ok = cond_ok,
+    z_obs = z_obs, z_crit = z_crit, p_val = p_val
+  )
+}
+```
+```{r a3.2.c2}
+mayores <- diabetes_clean$Outcome[diabetes_clean$AgeGroup != "Menores de 30"]
+menores <- diabetes_clean$Outcome[diabetes_clean$AgeGroup == "Menores de 30"]
+res2 <- proporciones(
+  sum(mayores == "Yes"), length(mayores),
+  sum(menores == "Yes"), length(menores)
+)
+``` 
+```{r a3.2.c3}
+ggplot(diabetes_clean, aes(
+  x =
+    ifelse(AgeGroup == "Menores de 30",
+      "Menores de 30", "30 años o más"
+    ),
+  fill = Outcome
+)) +
+  geom_bar(position = "fill", alpha = 0.85) +
+  labs(
+    title = "Proporción de diabetes según grupo de edad",
+    x = "Grupo de edad", y = "Proporción", fill = "Diabetes"
+  ) +
+  theme_classic() +
+  theme(legend.position = "bottom")
+
+tab2 <- data.frame(
+  Métrica = c(
+    "Diabetes en mayores de 30 años",
+    "Diabetes en menores de 30 años",
+    "Aproximación a la normal",
+    "Estadístico z observado",
+    "Valor crítico z (95%)",
+    "P valor"
+  ),
+  Valor = c(
+    sprintf("%.3f \\%% (n = %d)", res2$p1 * 100, res2$n1),
+    sprintf("%.3f \\%% (n = %d)", res2$p2 * 100, res2$n2),
+    ifelse(res2$cond_ok, "Si", "No"),
+    sprintf("%.4f", res2$z_obs),
+    sprintf("%.4f", res2$z_crit),
+    pval_texto(res2$p_val)
+  )
+)
+knitr::kable(tab2,
+  booktabs = TRUE, longtable = FALSE,
+  caption = "Resultados de proporciones de diabetes por edad"
+)
+```
+Se observa como la proporción de personas con diabetes es significativamente mayor en los mayores de 30 años (`r sprintf("%.3f", res2$p1 * 100)`%)
+frente a los menores de 30 (`r sprintf("%.3f", res2$p2 * 100)`%). Al cumplirse las condiciones de la normal , observamos que el estadistico observado,
+supera claramente al valor crítico, con p < 0.05, por ende, se rechaza la hipótesis nula
+y podemos concluir que la proporción es significativamente mayor a partir de los 30 años.
+
+\newpage
+## Asociación entre el número de embarazos y la diabetes
+```{r a3.3.c1}
+embarazadas <- diabetes_clean |>
+  mutate(Preg_cat = cut(Pregnancies,
+    breaks = c(-1, 0, 5, Inf),
+    labels = c("0", "1-5", "6+")
+  ))
+
+tc <- table(Embarazos = embarazadas$Preg_cat, Diabetes = embarazadas$Outcome)
+res3 <- chisq.test(tc, correct = FALSE)
+cond_chi <- all(res3$expected >= 5)
+chi_crit <- qchisq(0.95, df = res3$parameter)
+
+knitr::kable(addmargins(tc),
+  booktabs = TRUE, longtable = FALSE,
+  caption = "Tabla de contingencia de
+  frecuencias observadas: Embarazos vs Diabetes"
+)
+```
+```{r a3.3.c2}
+ggplot(embarazadas, aes(x = Preg_cat, fill = Outcome)) +
+  geom_bar(position = "fill", alpha = 0.85) +
+  labs(
+    title = "Proporción de diabetes según número de embarazos",
+    x = "Número de embarazos", y = "Proporción", fill = "Diabetes"
+  ) +
+  theme_classic() +
+  theme(legend.position = "bottom")
+
+tab3 <- data.frame(
+  Métrica = c(
+    "Condición frecuencias esperadas (>=5)",
+    "Estadístico Chi-cuadrado observado",
+    "Grados de libertad",
+    "Valor crítico Chi-cuadrado (95%)",
+    "P valor"
+  ),
+  Valor = c(
+    ifelse(cond_chi, "Cumplida (todas >= 5)", "No cumplida"),
+    sprintf("%.4f", res3$statistic),
+    as.character(res3$parameter),
+    sprintf("%.4f", chi_crit),
+    pval_texto(res3$p.value)
+  )
+)
+knitr::kable(tab3,
+  booktabs = TRUE, longtable = FALSE,
+  caption = "Resultados del test Chi-cuadrado de independencia"
+)
+```
+Como se puede observar en Cuadro 6, todas las frecuencias esperadas son mayores de 5, lo que permite
+que se aplique el test de $\chi^2$ de independencia. El estadístico observado ($\chi^2 = `r round(res3$statistic, 3)`$)
+supera al valor critico que es `r round(chi_crit, 3)`. Por ello, y viendo el p valor que es
+`r pval_texto(res3$p.value)` < 0.05, se rechaza la hipótesis nula de independencia. Es decir, 
+existen indicios de asociación entre mayor número de embarazos y presencia de diabetes.
+
+## Efecto de la intervención sobre los estilos de vida
+```{r a3.4.c1}
+dif_gluc <- diabetes_trial$Glucose3M - diabetes_trial$Glucose
+shapiro <- shapiro.test(dif_gluc)
+
+if (shapiro$p.value >= 0.05) {
+  res4 <- t.test(diabetes_trial$Glucose3M, diabetes_trial$Glucose,
+    paired = TRUE, alternative = "less"
+  )
+  test4_nom <- "t-Student emparejada"
+  crit4 <- sprintf("%.4f", qt(0.05, df = res4$parameter))
+} else {
+  res4 <- wilcox.test(diabetes_trial$Glucose3M, diabetes_trial$Glucose,
+    paired = TRUE, alternative = "less"
+  )
+  test4_nom <- "Wilcoxon emparejado"
+  crit4 <- "—"
+}
+``` 
+```{r a3.4.c2}
+grafica <- data.frame(
+  Paciente = factor(seq_len(nrow(diabetes_trial))),
+  Antes = diabetes_trial$Glucose,
+  Despues = diabetes_trial$Glucose3M
+)
+
+ggplot(grafica, aes(y = Paciente)) +
+  geom_segment(aes(x = Antes, xend = Despues, yend = Paciente),
+    color = "gray60", linewidth = 1
+  ) +
+  geom_point(aes(x = Antes, color = "Antes"), size = 3) +
+  geom_point(aes(x = Despues, color = "Después (3M)"), size = 3) +
+  labs(
+    title = "Glucosa antes y después por paciente",
+    x = "Nivel de glucosa", y = "Paciente", color = "Momento"
+  ) +
+  theme_classic()
+
+tab4 <- data.frame(
+  Métrica = c(
+    "Media Antes - Glucose",
+    "Media Después - Glucose3M",
+    "Media de diferencias (Después - Antes)",
+    "Test Shapiro-Wilk (normalidad)",
+    "Test aplicado",
+    "Estadístico observado",
+    "Valor crítico (95%)",
+    "P valor"
+  ),
+  Valor = c(
+    sprintf(
+      "%.2f (%.2f)",
+      mean(diabetes_trial$Glucose),
+      sd(diabetes_trial$Glucose)
+    ),
+    sprintf(
+      "%.2f (%.2f)",
+      mean(diabetes_trial$Glucose3M),
+      sd(diabetes_trial$Glucose3M)
+    ),
+    sprintf("%.2f", mean(dif_gluc)),
+    sprintf("%.4f", shapiro$p.value),
+    test4_nom,
+    sprintf("%.4f", res4$statistic),
+    crit4,
+    pval_texto(res4$p.value)
+  )
+)
+knitr::kable(tab4,
+  booktabs = TRUE, longtable = FALSE,
+  caption = "Resultados del análisis emparejado sobre niveles de glucosa"
+)
+```
+Al aplicar el test de Shapiro-Wilk se obtiene el valor $p = `r sprintf("%.4f", shapiro$p.value)`$, esto determina
+que el test a aplicar es Wilcoxon emparejado. La media de la glucosa antes y después de la intervención es de
+`r round(mean(diabetes_trial$Glucose), 2)` antes, frente a `r round(mean(diabetes_trial$Glucose3M), 2)` después.
+El p valor que se obtiene es `r pval_texto(res4$p.value)`, lo que indica que como es mayor que 0.05,
+no se puede rechazar la hipotesis nula de que la intervención médica no mejora los niveles de glucosa en sangre.
+
+\newpage
+## Resumen
+```{r a3.5.c1}
+tab_resumen <- data.frame(
+  Pregunta = c(
+    "1. ¿Media de BMI mayor en diabetes?",
+    "2. ¿Proporción de diabetes mayor en >=30 años?",
+    "3. ¿Asociación entre embarazos y diabetes?",
+    "4. ¿Intervención de 3 meses mejora glucosa?"
+  ),
+  `Valor p` = c(
+    pval_texto(res1$p_val),
+    pval_texto(res2$p_val),
+    pval_texto(res3$p.value),
+    pval_texto(res4$p.value)
+  ),
+  Interpretación = c(
+    "Se rechaza H0: el BMI medio es significativamente mayor en diabetes.",
+    "Se rechaza H0: mayor prevalencia de diabetes en >=30 años.",
+    "Se rechaza H0: existe asociación entre embarazos y diabetes.",
+    "No se rechaza H0: no hay evidencia suficiente de que la intervención reduzca glucosa"
+  ),
+  check.names = FALSE
+)
+
+knitr::kable(tab_resumen,
+  booktabs = TRUE, longtable = FALSE,
+  align = c("l", "c", "l"),
+  caption = "Resumen global de los contrastes de hipótesis (alfa = 0.05)"
+)
+```
+
+# Conclusiones del estudio
+Tras haber estudiado las distintas hipótesis planteadas, se puede concluir en varias de ellas que hay
+valores significativos en relación a la diabetes. En el primer caso, se confirma que  hay indicios de que las personas
+con diabetes presentan un índice de masa corporal de media superior al de las personas sanas, en concreto,
+`r round(res1$m1, 2)` frente a `r round(res1$m2, 2)`. En el segundo caso, se observa que la proporción de 
+personas con diabetes entre los distintos grupos de edad, es un factor clave para determinar si una persona tiene
+riesgo de padecer la enfermedad. Sobre este caso, la prevalencia de la diabetes pasa de un 
+`r sprintf("%.3f", res2$p2 * 100)`% en menores de 30 años, frente a un `r sprintf("%.3f", res2$p1 * 100)`% 
+en mayores de 30 años. En tercer lugar, se puede concluir que la asociación entre el número de embarazos
+y la diabetes es significativo, ya que el resultado de $\chi^2$ observado es `r round(res3$statistic, 3)` 
+el cual es mucho mayor que el valor crítico de `r round(chi_crit, 3)`. Por último, los datos emparejados
+de glucosa antes y después de la intervención médica, no muestran evidencia suficiente para rechazar la hipótesis nula.
+La cuál dice que no hay mejora significativa en los niveles de glucosa tras la intervención. 
+
+Por otro lado, las limitaciones del estudio no permite establecer causalidad ni controla casos como que los embarazos
+estén relacionados a la diabetes debido a la edad. Además, esta muestra proviene de una población especifica, con lo cuál
+la generalización de los resultados es muy limitada. Por último, la última pregunta de investigación no dispone casi
+de muestra, lo que hace que tenga poca potencia estadística.
+
+En general, las líneas de investigación deberían de centrarse en análisis multivariables con el fin de controlar
+factores de confusión, así como conseguir mayor tamaño de muestra en la población objetivo de la cuestión 4 
+para obtener unos resultados más robustos.
+
+
+
+\newpage
+# Apéndice A: Código R desarrollado {-}
+<!-- En el apéndice, debéis incluir el código utilizado para responder a las preguntas de investigación. El código
+debe estar agrupado en «chunks de código» y funciones para que sea comprensible y reutilizable, si procede.
+Es necesario que el código se ejecute y muestre que los resultados incluidos en el informe coinciden con los
+obtenidos mediante el código desarrollado.  -->
+## Setup {-}
+```{r, ref.label=c("setup"), echo=TRUE, eval=FALSE}
+# eval = True, cuando no sean tablas si no resultados de analisis del codigo
+```
+
+## Metodología {-}
+### Conjunto de datos {-}
+```{r, ref.label=c("a2.1.c1", "a2.1.c2", "a2.1.c3"), echo=TRUE, eval=FALSE}
+# Código del apartado de conjunto de datos
+``` 
+### Tabla Resumen {-}
+```{r, ref.label=c("a2.4.c1"), echo=TRUE, eval=FALSE}
+# Código del apartado de tabla resumen
+```
+
+## Resultados {-}
+### BMI y diabetes {-}
+```{r, ref.label=c("a3.1.c1", "a3.1.c2", "a3.1.c3"), echo=TRUE, eval=FALSE}
+# Código del apartado de BMI y diabetes
+``` 
+
+### Proporción de diabetes según el grupo de edad {-}
+```{r, ref.label=c("a3.2.c1", "a3.2.c2", "a3.2.c3"), echo=TRUE, eval=FALSE}
+# Código del apartado de proporción de diabetes según el grupo de edad
+```
+
+### Asociación entre el número de embarazos y la diabetes {-}
+```{r, ref.label=c("a3.3.c1", "a3.3.c2"), echo=TRUE, eval=FALSE}
+# Código del apartado de asociación entre el número de embarazos y la diabetes
+``` 
+
+### Efecto de la intervención sobre los estilos de vida {-}
+```{r, ref.label=c("a3.4.c1", "a3.4.c2"), echo=TRUE, eval=FALSE}
+# Código del apartado de efecto de la intervención sobre los estilos de vida
+```
+### Resumen {-}
+```{r, ref.label=c("a3.5.c1"), echo=TRUE, eval=FALSE}
+# Código del apartado de resumen
+```
