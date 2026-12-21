@@ -1,0 +1,6 @@
+docker cp bikes.csv uocdb-cassandra:/tmp/bikes.csv
+docker cp viajes.csv uocdb-cassandra:/tmp/viajes.csv
+docker cp TESTING_AGGREGATE.csv uocdb-cassandra:/tmp/TESTING_AGGREGATE.csv
+
+docker cp bikes.json uocdb-mongo:/tmp/bikes.json
+docker cp users.json uocdb-mongo:/tmp/users.json
