@@ -1,6 +1,6 @@
 
 #   conda env create -f environment.yml
-#   conda activate m2891-pec3
+#   conda activate m2891-pec4
 name: m2891-pec4
 channels:
   - conda-forge
