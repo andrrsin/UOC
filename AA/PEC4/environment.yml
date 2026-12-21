@@ -1,7 +1,7 @@
-# Entorno de la PEC 3 (M2.891). Versiones con las que se ha probado el notebook.
+
 #   conda env create -f environment.yml
 #   conda activate m2891-pec3
-name: m2891-pec3
+name: m2891-pec4
 channels:
   - conda-forge
 dependencies:
@@ -11,7 +11,6 @@ dependencies:
   - scipy=1.18
   - scikit-learn=1.9
   - matplotlib=3.11
-  - seaborn=0.13
   - ipykernel
   - jupyterlab
   - nbconvert
