@@ -4,3 +4,6 @@
 [submodule "TCVD/PRAC2/tcvd-pract2"]
 	path = TCVD/PRAC2/tcvd-pract2
 	url = https://github.com
+[submodule "TCVD/PRAC3/tcvd-pract3"]
+	path = TCVD/PRAC3/tcvd-pract3
+	url = https://github.com/andrrsin/tcvd-pract3.git
