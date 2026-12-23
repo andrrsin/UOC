@@ -1,0 +1,725 @@
+---
+title: "Actividad 3: Modelización predictiva. Estudio de opinión y factores asociados a algunos usos de la Inteligencia Artificial (IA)"
+subtitle: "Análisis Estadístico"
+author: "Andrés Cadenas Blanco (acadenasb@uoc.edu)"
+date: "Semestre 2026.1"
+lang: es
+output:
+  pdf_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+    latex_engine: xelatex
+  html_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+    theme: flatly
+    highlight: textmate
+fontsize: 10pt
+geometry: margin=2.3cm
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+
+library(dplyr)
+library(readxl)
+library(ggplot2)
+library(knitr)
+library(nnet)
+
+pval_texto <- function(p) {
+  ifelse(is.na(p), "—",
+    ifelse(p < 0.0001, "<0.0001", sprintf("%.4f", p)))
+}
+
+etiquetas <- c(
+  "(Intercept)" = "Intercepto",
+  "RS_EducationLevel2" = "Educación (nivel 2 vs 1)",
+  "RS_EducationLevel3" = "Educación (nivel 3 vs 1)",
+  "EXP_MP2" = "Experiencia (algo vs mucha)",
+  "EXP_MP3" = "Experiencia (ninguna vs mucha)",
+  "TECHINTE2" = "Interés (algo vs mucho)",
+  "TECHINTE3" = "Interés (poco vs mucho)",
+  "TECHINTE4" = "Interés (nada vs mucho)",
+  "AWARE_MPNo" = "Conocimiento (No vs Sí)",
+  "CS_Age" = "Edad (años)",
+  "DR_TECHCOMFORT2" = "Comodidad (cómodo vs incómodo)",
+  "DR_TECHCOMFORT3" = "Comodidad (ambivalente vs incómodo)",
+  "RS_NSSEC_SummaryCat" = "Clase social (1 a 6)",
+  "TECHINFO" = "Información tecnológica",
+  "TECHINTE" = "Interés tecnológico"
+)
+
+etiquetar <- function(x) {
+  unname(ifelse(x %in% names(etiquetas), etiquetas[x], x))
+}
+
+# Etiquetas abreviadas para las tablas de correlación
+etiq_cor <- c(
+  RS_EducationLevel = "Educación",
+  RS_NSSEC_SummaryCat = "Clase social",
+  EXP_MP = "Experiencia",
+  TECHINFO = "Info. tecnol.",
+  TECHINTE = "Interés tecnol."
+)
+
+# Matriz de correlaciones y p-valores por pares
+matriz_cor_p <- function(d, vars, metodo = "spearman") {
+  k <- length(vars)
+  r <- p <- matrix(NA_real_, k, k, dimnames = list(vars, vars))
+  for (i in seq_len(k)) {
+    r[i, i] <- 1
+    if (i < k) {
+      for (j in (i + 1):k) {
+        ct <- suppressWarnings(cor.test(d[[vars[i]]], d[[vars[j]]],
+          method = metodo, exact = FALSE))
+        r[i, j] <- r[j, i] <- unname(ct$estimate)
+        p[i, j] <- p[j, i] <- ct$p.value
+      }
+    }
+  }
+  list(r = r, p = p)
+}
+
+# VIF a partir de la matriz de diseño
+vif_modelo <- function(modelo) {
+  X <- model.matrix(modelo)[, -1, drop = FALSE]
+  k <- ncol(X)
+  v <- numeric(k)
+  names(v) <- colnames(X)
+  for (j in seq_len(k)) {
+    r2 <- summary(lm(X[, j] ~ X[, -j, drop = FALSE]))$r.squared
+    v[j] <- 1 / (1 - r2)
+  }
+  v
+}
+
+tabla_lm <- function(modelo) {
+  s <- summary(modelo)$coefficients
+  data.frame(
+    Término = etiquetar(rownames(s)),
+    Coef = round(s[, 1], 3),
+    EE = round(s[, 2], 3),
+    t = round(s[, 3], 2),
+    p = pval_texto(s[, 4]),
+    check.names = FALSE, row.names = NULL
+  )
+}
+
+tabla_glm <- function(modelo) {
+  s <- summary(modelo)$coefficients
+  data.frame(
+    Término = etiquetar(rownames(s)),
+    Coef = round(s[, 1], 3),
+    EE = round(s[, 2], 3),
+    z = round(s[, 3], 2),
+    p = pval_texto(s[, 4]),
+    OR = round(exp(s[, 1]), 3),
+    check.names = FALSE, row.names = NULL
+  )
+}
+
+tabla_multinom <- function(modelo) {
+  co <- coef(modelo)
+  ee <- summary(modelo)$standard.errors
+  z <- co / ee
+  p <- 2 * (1 - pnorm(abs(z)))
+  data.frame(
+    Clase = rep(rownames(co), times = ncol(co)),
+    Término = etiquetar(rep(colnames(co), each = nrow(co))),
+    Coef = round(as.vector(co), 3),
+    EE = round(as.vector(ee), 3),
+    z = round(as.vector(z), 2),
+    p = pval_texto(as.vector(p)),
+    check.names = FALSE, row.names = NULL
+  )
+}
+
+# Tabla larga con celdas ajustadas al ancho en LaTeX y kable en HTML
+tabla_larga <- function(df, anchos, caption = NULL) {
+  if (knitr::is_latex_output()) {
+    cab <- paste(names(df), collapse = " & ")
+    filas <- apply(df, 1, function(r) paste0(paste(r, collapse = " & "), " \\\\"))
+    cat("\\begin{longtable}{", paste(sprintf(">{\\raggedright\\arraybackslash}p{%.1fcm}", anchos), collapse = ""), "}\n", sep = "")
+    if (!is.null(caption)) cat("\\caption{", caption, "}\\\\\n", sep = "")
+    cat("\\toprule\n", cab, "\\\\\n\\midrule\n\\endfirsthead\n", sep = "")
+    cat("\\toprule\n", cab, "\\\\\n\\midrule\n\\endhead\n", sep = "")
+    cat(paste(filas, collapse = "\n"), "\n")
+    cat("\\bottomrule\n\\end{longtable}\n")
+  } else {
+    cat(knitr::kable(df, format = "html", caption = caption))
+  }
+}
+```
+
+\newpage
+# Introducción
+
+Este informe trabaja con la encuesta *How do people feel about AI?* del Ada Lovelace Institute y The Alan Turing Institute. El fichero original tiene 4.012 entrevistados y 715 variables, aunque aquí disponemos solo de diez variables seleccionadas sobre edad, educación, clase social, conocimiento, experiencia, interés, comodidad tecnológica y percepción del reconocimiento facial para desbloquear el móvil. La idea de fondo es bastante concreta: entender qué hay detrás de una actitud favorable o desfavorable hacia esa aplicación de la IA y hasta qué punto somos capaces de clasificar a las personas con modelos estadísticos.
+
+A lo largo del documento se abordan las seis preguntas planteadas en el enunciado: la correlación entre variables ordinales, los factores asociados a la edad, la relación entre conocimiento, experiencia e interés con la actitud hacia la IA, las diferencias en actitud según edad y educación, la utilidad de la regresión logística binaria y la capacidad predictiva del modelo multinomial. Salvo que se indique otra cosa, el nivel de significación es $\alpha = 0.05$. El código completo se incluye en el Apéndice A; los resultados numéricos que aparecen en el texto se generan directamente desde R para evitar transcripciones manuales.
+
+# Análisis de datos
+
+## Método de regresión lineal
+
+### Análisis de correlación
+
+Antes de calcular correlaciones hay que dejar las variables ordinales en una escala que sea interpretable. El diccionario coloca los códigos en el sentido de «más» (1) a «menos», pero incluye categorías que no forman parte de esa escala: `EXP_MP = 4` es «Not sure», `TECHINFO` y `TECHINTE` tienen el código 5 «Not sure» (y 6 «Prefer not to say»), y `RS_NSSEC_SummaryCat = 7` corresponde a estudiantes a tiempo completo. Esta última categoría no es un nivel más de la jerarquía ocupacional y, si se deja como un 7 numérico, introduce una relación artificial con la edad al ser un grupo mayoritariamente joven. Por eso se excluye junto con los «no sabe» y los valores perdidos; los códigos restantes se mantienen como numéricos ordenados.
+
+```{r a3.1.c1}
+datos <- read_excel("dat_A3.xlsx", sheet = "dat_A3 (2)") %>%
+  mutate(across(everything(), ~ suppressWarnings(as.numeric(.x))))
+
+filtrar_ordinales <- function(d) {
+  d %>%
+    filter(
+      EXP_MP %in% c(1, 2, 3),
+      TECHINFO %in% c(1, 2, 3, 4),
+      TECHINTE %in% c(1, 2, 3, 4),
+      RS_NSSEC_SummaryCat %in% c(1, 2, 3, 4, 5, 6)
+    )
+}
+
+vars_cor <- c("RS_EducationLevel", "RS_NSSEC_SummaryCat", "EXP_MP",
+              "TECHINFO", "TECHINTE")
+
+dat_ord <- filtrar_ordinales(datos)
+dat_cor <- dat_ord[, vars_cor]
+dat_cor <- dat_cor[complete.cases(dat_cor), ]
+
+dat_reg <- dat_ord[, c("CS_Age", vars_cor)]
+dat_reg <- dat_reg[complete.cases(dat_reg), ]
+dat_reg$RS_EducationLevel <- factor(dat_reg$RS_EducationLevel, levels = 1:3)
+dat_reg$EXP_MP <- factor(dat_reg$EXP_MP, levels = 1:3)
+
+cor_spearman <- matriz_cor_p(dat_cor, vars_cor, "spearman")
+cor_pearson <- matriz_cor_p(dat_cor, vars_cor, "pearson")
+```
+
+El número de casos que queda tras la limpieza es `r nrow(dat_cor)`. La pregunta pide expresamente discutir si el coeficiente de correlación lineal es adecuado. Mi respuesta es que no lo usaría como referencia principal: estas variables son ordinales, con categorías que no tienen por qué estar igualmente espaciadas y con muchos empates. El coeficiente de Pearson trata los códigos como si fueran una escala continua de intervalos y puede verse afectado por esa arbitrariedad. Lo coherente es usar una medida basada en rangos; aquí empleo el coeficiente de correlación de Spearman $\rho$, que mide asociación monótona. Pearson da resultados parecidos en este caso (`r round(cor_pearson$r["TECHINFO", "TECHINTE"], 3)` entre información e interés y `r round(cor_pearson$r["RS_EducationLevel", "RS_NSSEC_SummaryCat"], 3)` entre educación y clase social), pero eso no justifica su uso previo.
+
+Para que las dos tablas siguientes entren con holgura en la página, abrevio los nombres de las variables: Educación corresponde a `RS_EducationLevel`, Clase social a `RS_NSSEC_SummaryCat`, Experiencia a `EXP_MP`, Info. tecnol. a `TECHINFO` e Interés tecnol. a `TECHINTE`.
+
+```{r a3.1.c2}
+mat_spear <- round(cor_spearman$r, 3)
+rownames(mat_spear) <- colnames(mat_spear) <- unname(etiq_cor[rownames(mat_spear)])
+kable(mat_spear,
+  row.names = TRUE, booktabs = TRUE,
+  caption = "Matriz de correlaciones de Spearman entre variables ordinales"
+)
+
+p_spear_df <- as.data.frame(cor_spearman$p)
+rownames(p_spear_df) <- unname(etiq_cor[rownames(p_spear_df)])
+names(p_spear_df) <- unname(etiq_cor[names(p_spear_df)])
+p_spear_df[] <- lapply(p_spear_df, function(x) {
+  ifelse(is.na(x), "—", format.pval(x, digits = 2))
+})
+kable(p_spear_df,
+  row.names = TRUE, booktabs = TRUE,
+  caption = "P-valores asociados a las correlaciones de Spearman"
+)
+```
+
+Las asociaciones más claras aparecen entre `TECHINFO` y `TECHINTE` ($\rho = `r round(cor_spearman$r["TECHINFO", "TECHINTE"], 3)`$) y entre educación y clase social ($\rho = `r round(cor_spearman$r["RS_EducationLevel", "RS_NSSEC_SummaryCat"], 3)`$). Son relaciones moderadas: van en la dirección esperada (mejor información va con mayor interés; mayor nivel educativo va con posiciones sociolaborales más altas), pero ninguna llega a 0.7, así que no hay indicios de redundancia entre ellas. Le siguen las relaciones de `EXP_MP` con `TECHINTE` y `TECHINFO` (alrededor de 0.29–0.31), mientras que el resto son débiles, en torno a 0.13 o menos. Todos los p-valores son menores que 0.001, pero con `r nrow(dat_cor)` observaciones eso solo indica que las asociaciones no son compatibles con el azar, no que sean fuertes.
+
+### Estimación del modelo de regresión lineal múltiple
+
+```{r a3.2.c1}
+mod_inicial <- lm(
+  CS_Age ~ RS_EducationLevel + RS_NSSEC_SummaryCat + EXP_MP +
+    TECHINFO + TECHINTE,
+  data = dat_reg
+)
+
+mod_final <- lm(
+  CS_Age ~ RS_EducationLevel + RS_NSSEC_SummaryCat + EXP_MP + TECHINFO,
+  data = dat_reg
+)
+
+p_tech_inicial <- summary(mod_inicial)$coefficients["TECHINTE", "Pr(>|t|)"]
+aic_inicial <- AIC(mod_inicial)
+aic_final <- AIC(mod_final)
+vif_final <- vif_modelo(mod_final)
+```
+
+Se propone explicar la edad (`CS_Age`) a partir de las cinco variables anteriores. Siguiendo el enunciado, `RS_EducationLevel` y `EXP_MP` se tratan como factores y `RS_NSSEC_SummaryCat`, `TECHINFO` y `TECHINTE` como numéricas. Empiezo por un modelo con todas las variables y decido el modelo final por pasos: miro la significación individual, el AIC y la estabilidad de los coeficientes al eliminar términos. El único término claramente prescindible es `TECHINTE` (p = `r round(p_tech_inicial, 3)`), cuya eliminación mejora el AIC de `r sprintf("%.1f", aic_inicial)` a `r sprintf("%.1f", aic_final)` sin empeorar de forma apreciable el ajuste ajustado; por eso el modelo final no lo incluye. Si hubiera que descartar más términos, repetiría el proceso con el siguiente p-valor mayor, comprobando en cada paso que las variables relevantes no pierden significación.
+
+```{r a3.2.c2}
+kable(tabla_lm(mod_final),
+  booktabs = TRUE, caption = "Salida del modelo de regresión lineal múltiple final"
+)
+
+kable(
+  data.frame(Término = etiquetar(names(vif_final)), VIF = round(vif_final, 2)),
+  booktabs = TRUE, caption = "Factores de inflación de varianza del modelo final"
+)
+```
+
+El modelo final se ajusta con `r nrow(dat_reg)` casos y presenta un $R^2 = `r round(summary(mod_final)$r.squared, 3)`$ y un $R^2$ ajustado de `r round(summary(mod_final)$adj.r.squared, 3)`, con un F global de `r round(summary(mod_final)$fstatistic[1], 1)` (p < 0.0001). Tomando como referencia el nivel educativo 1, el nivel 2 se asocia con `r round(coef(mod_final)["RS_EducationLevel2"], 2)` años más de media y el nivel 3 con `r round(coef(mod_final)["RS_EducationLevel3"], 2)` años más. En `EXP_MP`, frente a «mucha experiencia», tener «alguna» suma `r round(coef(mod_final)["EXP_MP2"], 2)` años y no tener experiencia suma `r round(coef(mod_final)["EXP_MP3"], 2)` años. La clase social tiene un coeficiente de `r round(coef(mod_final)["RS_NSSEC_SummaryCat"], 2)` años por cada nivel descendente y `TECHINFO` de `r round(coef(mod_final)["TECHINFO"], 2)` años por cada categoría con menos información. En otras palabras, las personas mayores de esta muestra tienden a tener menor experiencia con reconocimiento facial, menor nivel educativo, menos información tecnológica y códigos más bajos en la escala de clase social (es decir, posiciones de mayor cualificación), ya que el coeficiente de clase social es negativo. La multicolinealidad no preocupa: el VIF máximo es `r round(max(vif_final), 2)`, muy lejos de los valores de referencia habituales (5 o 10).
+
+### Diagnosis y predicción del modelo
+
+Para revisar los supuestos del modelo elijo dos gráficos: residuos frente a valores ajustados, que sirve para ver linealidad y homocedasticidad, y un gráfico Q-Q de los residuos, que sirve para valorar la normalidad. Después añado el gráfico de valores predichos frente a observados para valorar la capacidad predictiva.
+
+```{r a3.3.c1}
+diag_df <- data.frame(
+  Observado = dat_reg$CS_Age,
+  Predicho = fitted(mod_final),
+  Residuo = resid(mod_final)
+)
+r2_reg <- summary(mod_final)$r.squared
+rmse <- sqrt(mean(diag_df$Residuo^2))
+mae <- mean(abs(diag_df$Residuo))
+cor_pred_obs <- cor(diag_df$Observado, diag_df$Predicho)
+```
+
+```{r a3.3.c2, fig.show='hold', out.width='49%', fig.width=4.2, fig.height=3.4}
+p_resid <- ggplot(diag_df, aes(x = Predicho, y = Residuo)) +
+  geom_point(alpha = 0.25, size = 0.8) +
+  geom_hline(yintercept = 0, colour = "firebrick", linewidth = 0.7) +
+  geom_smooth(method = "loess", formula = y ~ x, se = FALSE, colour = "steelblue", linewidth = 0.8) +
+  labs(title = "Residuos frente a ajustados", x = "Valor ajustado", y = "Residuo") +
+  theme_classic()
+
+p_qq <- ggplot(diag_df, aes(sample = Residuo)) +
+  stat_qq(alpha = 0.35, size = 0.8) +
+  stat_qq_line(colour = "firebrick", linewidth = 0.7) +
+  labs(title = "Gráfico Q-Q de residuos", x = "Cuantiles teóricos", y = "Cuantiles observados") +
+  theme_classic()
+
+p_resid
+p_qq
+```
+
+```{r a3.3.c3, fig.width=6.4, fig.height=4}
+ggplot(diag_df, aes(x = Predicho, y = Observado)) +
+  geom_point(alpha = 0.2, size = 0.8) +
+  geom_abline(intercept = 0, slope = 1, colour = "firebrick", linewidth = 0.8) +
+  geom_smooth(method = "loess", formula = y ~ x, se = FALSE, colour = "steelblue", linewidth = 0.8) +
+  labs(
+    title = "Edad observada frente a edad predicha",
+    x = "Edad predicha", y = "Edad observada"
+  ) +
+  theme_classic()
+```
+
+En el gráfico de residuos no se aprecia una curvatura fuerte, aunque la dispersión aumenta ligeramente en los ajustes más altos y hay algún pequeño patrón propio de variables predictivas discretas. El Q-Q se separa un poco de la recta en las colas y presenta colas algo más planas que una normal, algo esperable porque la edad es una variable discreta y acotada; con `r nrow(dat_reg)` casos, esas desviaciones son moderadas y no invalidan la inferencia, pero impiden decir que los supuestos se cumplan de forma impecable. La predicción es claramente limitada: el modelo explica el `r round(100 * r2_reg, 1)`% de la variabilidad de la edad, con un RMSE de `r round(rmse, 2)` años, un error absoluto medio de `r round(mae, 2)` años y una correlación entre observado y predicho de `r round(cor_pred_obs, 2)`. La nube del último gráfico sigue la diagonal en el centro, pero está muy dispersa; sirve para describir tendencias poblacionales, no para predecir la edad de un individuo concreto con precisión.
+
+## Modelos de regresión logística binaria y multinomial
+
+### Estimación del modelo de regresión logística binaria
+
+La variable dependiente `valor` se construye a partir de `BENA_MP` y `CONA_MP`. Ambas se codifican originalmente de 1 a 4 en el sentido de intensidad (muy beneficioso / muy preocupado) y tienen además las categorías 5 «Don't know» y 6 «Prefer not to say». Descarto estas dos últimas como valores perdidos y invierto la escala de las categorías 1–4 intercambiando 1 por 5 y 2 por 4, de modo que un valor alto signifique más beneficio percibido o más preocupación. Después calculo `valor = BENA_MP - CONA_MP`: si es positivo la actitud es favorable (1) y si es menor o igual que cero, desfavorable (0). Para el modelo logístico, `RS_EducationLevel`, `EXP_MP`, `TECHINTE` y `AWARE_MP` se tratan como factores y `CS_Age` como numérica; en `AWARE_MP` se agrupan los códigos 2 y 3 como «No» y se deja «Yes» como referencia.
+
+```{r a3.4.c1}
+preparar_logistica <- function(d) {
+  d <- d %>%
+    mutate(
+      BENA_rev = case_when(
+        BENA_MP == 1 ~ 5, BENA_MP == 2 ~ 4,
+        BENA_MP == 3 ~ 3, BENA_MP == 4 ~ 2,
+        TRUE ~ NA_real_
+      ),
+      CONA_rev = case_when(
+        CONA_MP == 1 ~ 5, CONA_MP == 2 ~ 4,
+        CONA_MP == 3 ~ 3, CONA_MP == 4 ~ 2,
+        TRUE ~ NA_real_
+      ),
+      valor = case_when(
+        !is.na(BENA_rev) & !is.na(CONA_rev) & (BENA_rev - CONA_rev) > 0 ~ 1,
+        !is.na(BENA_rev) & !is.na(CONA_rev) & (BENA_rev - CONA_rev) <= 0 ~ 0,
+        TRUE ~ NA_real_
+      ),
+      EXP_MP = ifelse(EXP_MP %in% c(1, 2, 3), EXP_MP, NA_real_),
+      TECHINTE = ifelse(TECHINTE %in% c(1, 2, 3, 4), TECHINTE, NA_real_),
+      AWARE_MP = case_when(
+        AWARE_MP == 1 ~ "Yes",
+        AWARE_MP %in% c(2, 3) ~ "No",
+        TRUE ~ NA_character_
+      )
+    ) %>%
+    filter(
+      !is.na(valor), !is.na(CS_Age), !is.na(RS_EducationLevel),
+      !is.na(EXP_MP), !is.na(TECHINTE), !is.na(AWARE_MP)
+    )
+
+  data.frame(
+    valor = as.integer(d$valor),
+    CS_Age = as.numeric(d$CS_Age),
+    RS_EducationLevel = factor(as.integer(d$RS_EducationLevel), levels = 1:3),
+    EXP_MP = factor(as.integer(d$EXP_MP), levels = 1:3),
+    TECHINTE = factor(as.integer(d$TECHINTE), levels = 1:4),
+    AWARE_MP = factor(d$AWARE_MP, levels = c("Yes", "No"))
+  )
+}
+
+log_dat <- preparar_logistica(datos)
+```
+
+```{r a3.4.c2}
+set.seed(123)
+idx_train <- sample(seq_len(nrow(log_dat)), size = floor(0.7 * nrow(log_dat)))
+train_log <- log_dat[idx_train, ]
+test_log <- log_dat[-idx_train, ]
+
+mod_log_inicial <- glm(
+  valor ~ RS_EducationLevel + EXP_MP + TECHINTE + AWARE_MP + CS_Age,
+  data = train_log, family = binomial
+)
+
+mod_log_final <- glm(
+  valor ~ RS_EducationLevel + EXP_MP + AWARE_MP + CS_Age,
+  data = train_log, family = binomial
+)
+
+aic_log_ini <- AIC(mod_log_inicial)
+aic_log_fin <- AIC(mod_log_final)
+lr_tabla <- anova(mod_log_inicial, mod_log_final, test = "Chisq")
+p_lr_tech <- lr_tabla$`Pr(>Chi)`[2]
+pseudo_r2_log <- 1 - mod_log_final$deviance / mod_log_final$null.deviance
+vif_log <- vif_modelo(mod_log_final)
+coef_log_fin <- summary(mod_log_final)$coefficients
+or_edu2 <- exp(coef_log_fin["RS_EducationLevel2", "Estimate"])
+or_exp2 <- exp(coef_log_fin["EXP_MP2", "Estimate"])
+or_exp3 <- exp(coef_log_fin["EXP_MP3", "Estimate"])
+or_aware_tr <- exp(coef_log_fin["AWARE_MPNo", "Estimate"])
+p_aware_tr <- coef_log_fin["AWARE_MPNo", "Pr(>|z|)"]
+```
+
+La muestra utilizable queda en `r nrow(log_dat)` casos, de los cuales el `r round(100 * mean(log_dat$valor), 1)`% tiene una actitud favorable. Se separa en entrenamiento (70%) y prueba (30%) con `set.seed(123)`; quedan `r nrow(train_log)` y `r nrow(test_log)` observaciones respectivamente. Estimo primero el modelo con todas las variables explicativas y, como `TECHINTE` no aporta de forma apreciable (todas sus categorías son no significativas), lo elimino en el modelo final: el AIC baja de `r round(aic_log_ini, 1)` a `r round(aic_log_fin, 1)` y el contraste de razón de verosimilitudes no permite rechazar la restricción (p = `r round(p_lr_tech, 3)`).
+
+```{r a3.4.c3}
+kable(tabla_glm(mod_log_final),
+  booktabs = TRUE,
+  caption = "Salida del modelo de regresión logística binaria final"
+)
+```
+
+El modelo final tiene un AIC de `r round(aic_log_fin, 1)` y un pseudo-$R^2$ de McFadden de `r round(pseudo_r2_log, 3)`, así que el ajuste es modesto pero coherente con una encuesta. La colinealidad tampoco es un problema: el VIF máximo entre las variables del modelo es `r round(max(vif_log), 2)`. En cuanto a los factores, tomando como evento «estar a favor», la edad (OR = `r round(exp(coef_log_fin["CS_Age", "Estimate"]), 3)` por año) y el nivel educativo 2 frente al 1 (OR = `r round(or_edu2, 2)`) aumentan ligeramente las odds; el nivel educativo 3 no se distingue del 1. Frente a tener mucha experiencia personal (`EXP_MP = 1`), tener alguna o ninguna experiencia reduce las odds de forma muy marcada (OR = `r round(or_exp2, 2)` y `r round(or_exp3, 2)`). No conocer o no estar seguro del reconocimiento facial (`AWARE_MP = No`) se asocia con odds algo menores (OR = `r round(or_aware_tr, 2)`), pero el intervalo de confianza incluye el 1 y en el conjunto de entrenamiento no alcanza significación (p = `r round(p_aware_tr, 2)`). El interés tecnológico no supera el filtro de significación y se queda fuera. En términos de factores de riesgo y protección, la experiencia personal es el factor protector más claro y su ausencia es el principal factor de riesgo; el conocimiento previo apunta en la misma dirección, aunque con evidencia débil en el entrenamiento. La educación de nivel 2 y la edad actúan en la misma dirección, pero con mucha menos fuerza.
+
+### Cálculo de las Odds_Ratio (OR) y matriz de confusión
+
+Para el modelo final calculo las odds ratios con sus intervalos de confianza al 95% y evalúo la clasificación sobre el conjunto de prueba usando el umbral de 0,5.
+
+```{r a3.5.c1}
+or_ci <- exp(cbind(OR = coef(mod_log_final), confint.default(mod_log_final)))
+fila_aware <- grep("^AWARE_MP", rownames(or_ci))
+or_aware <- or_ci[fila_aware, 1]
+or_aware_inf <- or_ci[fila_aware, 2]
+or_aware_sup <- or_ci[fila_aware, 3]
+or_age <- or_ci["CS_Age", 1]
+or_age_inf <- or_ci["CS_Age", 2]
+or_age_sup <- or_ci["CS_Age", 3]
+or_age10 <- exp(10 * coef(mod_log_final)["CS_Age"])
+or_sel <- or_ci[c(fila_aware, which(rownames(or_ci) == "CS_Age")), , drop = FALSE]
+tab_or <- data.frame(
+  Término = etiquetar(rownames(or_sel)),
+  OR = round(or_sel[, 1], 3),
+  IC95_inf = round(or_sel[, 2], 3),
+  IC95_sup = round(or_sel[, 3], 3),
+  check.names = FALSE, row.names = NULL
+)
+
+prob_test <- predict(mod_log_final, newdata = test_log, type = "response")
+pred_test <- factor(ifelse(prob_test > 0.5, 1, 0), levels = c(0, 1))
+obs_test <- factor(test_log$valor, levels = c(0, 1))
+mc <- table(Predicho = pred_test, Observado = obs_test)
+tn <- mc["0", "0"]; fp <- mc["1", "0"]
+fn <- mc["0", "1"]; tp <- mc["1", "1"]
+sens <- tp / (tp + fn)
+spec <- tn / (tn + fp)
+acc <- (tp + tn) / sum(mc)
+acc_naive <- max(prop.table(table(obs_test)))
+tab_metricas <- data.frame(
+  Métrica = c("Especificidad", "Sensibilidad", "Exactitud"),
+  Valor = round(c(spec, sens, acc), 3)
+)
+```
+
+```{r a3.5.c2}
+kable(tab_or,
+  booktabs = TRUE,
+  caption = "Odds ratios seleccionadas del modelo logístico binario"
+)
+
+kable(addmargins(mc),
+  row.names = TRUE, booktabs = TRUE,
+  caption = "Matriz de confusión en el conjunto de prueba (filas: predicho; columnas: observado)"
+)
+```
+
+La OR de `AWARE_MP` tomando `Yes` como referencia es `r round(or_aware, 2)` (IC 95%: `r round(or_aware_inf, 2)`–`r round(or_aware_sup, 2)`). Es decir, quienes responden «No» tienen aproximadamente un `r round(100 * abs(1 - or_aware), 1)`% menos de odds de estar a favor que quienes sí conocen la tecnología, manteniendo constante el resto de variables. El intervalo `r ifelse(or_aware_sup < 1, "no incluye el 1, por lo que la asociación es significativa al 5% en este ajuste", "incluye el 1, por lo que la evidencia es débil y conviene interpretar la OR con cautela")`. En `CS_Age`, la OR es `r round(or_age, 3)` por año (IC 95%: `r round(or_age_inf, 3)`–`r round(or_age_sup, 3)`): ser un año mayor multiplica las odds por 1,015, un efecto pequeño pero muy preciso; acumulado, diez años suponen una OR de `r round(or_age10, 2)`.
+
+La matriz de confusión deja una exactitud de `r round(acc * 100, 1)`%, frente al `r round(acc_naive * 100, 1)`% que se obtendría clasificando todo en la clase mayoritaria. La sensibilidad es alta (`r round(sens * 100, 1)`%) pero la especificidad es baja (`r round(spec * 100, 1)`%). El modelo detecta bien a las personas favorables y mal a las desfavorables; su utilidad práctica es limitada si lo que interesa es discriminar ambos grupos, aunque sirve como cribado preliminar.
+
+### Predicción del modelo logístico binario
+
+Con las probabilidades predichas sobre el conjunto de prueba, identifico como favorables los casos con probabilidad superior a 0,50. Quedan `r sum(prob_test > 0.5)` de `r nrow(test_log)` casos clasificados como favorables. La tabla muestra las ocho primeras observaciones del conjunto de prueba con la probabilidad predicha, la clasificación y el valor realmente observado.
+
+```{r a3.6.c1}
+pred_df <- data.frame(
+  Probabilidad = round(prob_test, 3),
+  Predicción = ifelse(prob_test > 0.5, "A favor", "En contra"),
+  Observado = ifelse(test_log$valor == 1, "A favor", "En contra")
+)
+kable(head(pred_df, 8),
+  booktabs = TRUE,
+  caption = "Muestra de probabilidades predichas y valores observados (conjunto de prueba)"
+)
+```
+
+### Estimación del modelo de regresión logística multinomial
+
+Para el modelo multinomial la variable dependiente es `EXP_MP` con tres niveles válidos: 1 «A great deal of personal experience», 2 «Some personal experience» y 3 «No personal experience». Uso como referencia el nivel 1. `TECHINTE` y `AWARE_MP` se tratan como factores (con `Yes` como referencia en conocimiento) y `CS_Age` como numérica. Primero ajusto el modelo sin `DR_TECHCOMFORT`, que es la variable que se añade después para comprobar si mejora. Como `DR_TECHCOMFORT` tiene `r sum(is.na(datos$DR_TECHCOMFORT))` valores perdidos (casi la mitad de la muestra), la comparación honesta entre «sin» y «con» esa variable se hace sobre la misma submuestra de casos completos, para que la diferencia de precisión no sea solo un efecto del cambio de muestra.
+
+```{r a3.7.c1}
+preparar_multinomial <- function(d) {
+  d %>%
+    mutate(
+      EXP_MP = ifelse(EXP_MP %in% c(1, 2, 3), EXP_MP, NA_real_),
+      TECHINTE = ifelse(TECHINTE %in% c(1, 2, 3, 4), TECHINTE, NA_real_),
+      AWARE_MP = case_when(
+        AWARE_MP == 1 ~ "Yes",
+        AWARE_MP %in% c(2, 3) ~ "No",
+        TRUE ~ NA_character_
+      ),
+      DR_TECHCOMFORT = ifelse(DR_TECHCOMFORT %in% c(1, 2, 3), DR_TECHCOMFORT, NA_real_)
+    ) %>%
+    filter(!is.na(EXP_MP), !is.na(TECHINTE), !is.na(AWARE_MP), !is.na(CS_Age)) %>%
+    transmute(
+      EXP_MP = factor(as.integer(EXP_MP), levels = 1:3),
+      TECHINTE = factor(as.integer(TECHINTE), levels = 1:4),
+      AWARE_MP = factor(AWARE_MP, levels = c("Yes", "No")),
+      CS_Age = as.numeric(CS_Age),
+      DR_TECHCOMFORT = factor(as.integer(DR_TECHCOMFORT), levels = 1:3)
+    )
+}
+
+multi_base <- preparar_multinomial(datos)
+multi_red <- multi_base %>% filter(!is.na(DR_TECHCOMFORT)) %>% droplevels()
+
+set.seed(123)
+idx_m1 <- sample(seq_len(nrow(multi_base)), floor(0.7 * nrow(multi_base)))
+train_m1 <- multi_base[idx_m1, ]
+test_m1 <- multi_base[-idx_m1, ]
+mod_m1 <- multinom(EXP_MP ~ TECHINTE + AWARE_MP + CS_Age,
+  data = train_m1, trace = FALSE
+)
+pred_m1 <- predict(mod_m1, newdata = test_m1, type = "class")
+acc_m1 <- mean(pred_m1 == test_m1$EXP_MP)
+acc_naive_m <- max(prop.table(table(test_m1$EXP_MP)))
+
+set.seed(123)
+idx_m2 <- sample(seq_len(nrow(multi_red)), floor(0.7 * nrow(multi_red)))
+train_m2 <- multi_red[idx_m2, ]
+test_m2 <- multi_red[-idx_m2, ]
+
+mod_m1_red <- multinom(EXP_MP ~ TECHINTE + AWARE_MP + CS_Age,
+  data = train_m2, trace = FALSE
+)
+mod_m2 <- multinom(
+  EXP_MP ~ TECHINTE + AWARE_MP + CS_Age + DR_TECHCOMFORT,
+  data = train_m2, trace = FALSE
+)
+
+pred_m1_red <- predict(mod_m1_red, newdata = test_m2, type = "class")
+acc_m1_red <- mean(pred_m1_red == test_m2$EXP_MP)
+pred_m2 <- predict(mod_m2, newdata = test_m2, type = "class")
+acc_m2 <- mean(pred_m2 == test_m2$EXP_MP)
+
+aic_m1 <- AIC(mod_m1)
+aic_m1_red <- AIC(mod_m1_red)
+aic_m2 <- AIC(mod_m2)
+lr_m <- mod_m1_red$deviance - mod_m2$deviance
+gl_m <- length(coef(mod_m2)) - length(coef(mod_m1_red))
+p_lr_m <- pchisq(lr_m, df = gl_m, lower.tail = FALSE)
+
+conf_m2 <- table(
+  Predicho = factor(pred_m2, levels = levels(test_m2$EXP_MP)),
+  Observado = test_m2$EXP_MP
+)
+recall_m2 <- diag(conf_m2) / colSums(conf_m2)
+names(recall_m2) <- colnames(conf_m2)
+```
+
+```{r a3.7.c2}
+tab_multi <- data.frame(
+  Modelo = c(
+    "M1 sin DR_TECHCOMFORT (submuestra común)",
+    "M2 con DR_TECHCOMFORT (submuestra común)"
+  ),
+  N_entrenamiento = c(nrow(train_m2), nrow(train_m2)),
+  N_prueba = c(nrow(test_m2), nrow(test_m2)),
+  Exactitud_prueba = round(c(acc_m1_red, acc_m2), 3),
+  AIC = round(c(aic_m1_red, aic_m2), 1),
+  check.names = FALSE
+)
+kable(tab_multi,
+  booktabs = TRUE,
+  caption = "Comparación de modelos multinomiales sobre la misma submuestra"
+)
+```
+
+```{r a3.7.c3}
+kable(tabla_multinom(mod_m2),
+  booktabs = TRUE,
+  caption = "Salida del modelo multinomial con DR_TECHCOMFORT (clase 1 como referencia)"
+)
+```
+
+```{r a3.7.c4}
+kable(addmargins(conf_m2),
+  row.names = TRUE, booktabs = TRUE,
+  caption = "Predicciones frente a valores reales del modelo multinomial con DR_TECHCOMFORT"
+)
+```
+
+El modelo sin `DR_TECHCOMFORT` sobre la muestra más amplia (`r nrow(multi_base)` casos, `r nrow(train_m1)` de entrenamiento) obtiene una exactitud de prueba del `r round(acc_m1 * 100, 1)`%, frente al `r round(acc_naive_m * 100, 1)`% de la clase mayoritaria. Es mejor que no hacer nada, pero no es una maravilla. Al añadir `DR_TECHCOMFORT` sobre la submuestra común (`r nrow(multi_red)` casos), la exactitud pasa del `r round(acc_m1_red * 100, 1)`% al `r round(acc_m2 * 100, 1)`%, el AIC baja de `r round(aic_m1_red, 1)` a `r round(aic_m2, 1)` y el contraste de razón de verosimilitudes da p = `r format.pval(p_lr_m, digits = 2)`. Por tanto, sí hay una mejora estadística, aunque el tamaño del cambio es pequeño en términos predictivos. La tabla de contingencia muestra por qué: el modelo clasifica razonablemente los extremos (clase 1 y clase 3), pero la clase 2 —experiencia intermedia— se confunde con frecuencia; su recall es solo del `r round(100 * recall_m2["2"], 1)`%. En los coeficientes se ve que quienes declaran comodidad con la tecnología (`DR_TECHCOMFORT = 2`) tienen menos odds de caer en clases de menor experiencia que quienes se sienten incómodos, mientras que la categoría ambivalente no se separa de forma significativa de la incómoda. Además, la propia variable de comodidad falta en casi la mitad de los casos, lo que limita su uso práctico. Conviene señalar también que la categoría «No» de `AWARE_MP` está casi separada en los datos de entrenamiento (prácticamente no hay personas con mucha experiencia que no conozcan la tecnología), por lo que sus coeficientes y errores estándar en el modelo multinomial no deben interpretarse como un efecto real de magnitud enorme.
+
+# Interpretación de los principales resultados
+
+La siguiente tabla resume, para cada apartado, la pregunta de fondo, el resultado estadístico que considero más informativo y una lectura breve. Las seis últimas filas retoman directamente las preguntas de investigación del enunciado.
+
+```{r a3.8.c1, results='asis'}
+lectura_or <- if (or_aware_sup < 1) {
+  sprintf("La falta de conocimiento previo reduce las odds de una actitud favorable (OR=%.2f; IC95 %.2f-%.2f); la edad tiene un efecto positivo pequeño pero muy estable. La precisión global es solo algo mejor que la clase mayoritaria.",
+          or_aware, or_aware_inf, or_aware_sup)
+} else {
+  sprintf("La falta de conocimiento previo se asocia con odds algo menores, pero el IC95 de la OR (%.2f-%.2f) incluye el 1, por lo que la evidencia es débil; la edad tiene un efecto positivo pequeño pero muy estable. La precisión global es solo algo mejor que la clase mayoritaria.",
+          or_aware_inf, or_aware_sup)
+}
+
+tab_interpretacion <- data.frame(
+  Apartado = c("2.1.1", "2.1.2", "2.1.3", "2.2.1", "2.2.2", "2.2.4",
+               "Pregunta 1", "Pregunta 2", "Pregunta 3", "Pregunta 4",
+               "Pregunta 5", "Pregunta 6"),
+  Pregunta = c(
+    "¿Qué variables ordinales correlacionan más?",
+    "¿Qué modelo lineal explica la edad y con qué calidad?",
+    "¿Cumple el modelo sus supuestos y predice bien?",
+    "¿Qué modelo logístico binario escogemos y qué factores pesan?",
+    "¿Cuánto valen las OR de conocimiento y edad y qué precisión hay?",
+    "¿Es útil el modelo multinomial y mejora al añadir comodidad tecnológica?",
+    "¿Qué variables ordinales muestran mayor correlación?",
+    "¿Qué factores tecnológicos se asocian con la edad?",
+    "¿Conocimiento, experiencia e interés se relacionan con la actitud?",
+    "¿Hay diferencias de actitud según edad y nivel educativo?",
+    "¿Es la regresión logística un buen método de clasificación?",
+    "¿Cuál es la capacidad predictiva del modelo multinomial?"
+  ),
+  Resultado = c(
+    sprintf("Spearman: TECHINFO-TECHINTE rho=%.2f; educación-clase rho=%.2f; el resto, salvo experiencia con interés e información, en torno a 0.13 o menos. Pearson da valores muy parecidos (%.2f y %.2f).",
+            cor_spearman$r["TECHINFO", "TECHINTE"],
+            cor_spearman$r["RS_EducationLevel", "RS_NSSEC_SummaryCat"],
+            cor_pearson$r["TECHINFO", "TECHINTE"],
+            cor_pearson$r["RS_EducationLevel", "RS_NSSEC_SummaryCat"]),
+    sprintf("AIC baja de %.1f a %.1f al quitar TECHINTE (p=%.3f). R2=%.3f; R2 ajustado=%.3f; VIF máximo=%.2f. Nivel educativo 2 suma %.2f años, nivel 3 %.2f; no tener experiencia suma %.2f años frente a mucha experiencia.",
+            aic_inicial, aic_final, p_tech_inicial,
+            summary(mod_final)$r.squared, summary(mod_final)$adj.r.squared,
+            max(vif_final),
+            coef(mod_final)["RS_EducationLevel2"],
+            coef(mod_final)["RS_EducationLevel3"],
+            coef(mod_final)["EXP_MP3"]),
+    sprintf("Residuos sin curvatura fuerte, algo más de dispersión en ajustes altos; Q-Q con colas algo planas. R2=%.3f; RMSE=%.2f años; MAE=%.2f; correlación observado-predicho=%.2f.",
+            r2_reg, rmse, mae, cor_pred_obs),
+    sprintf("AIC final=%.1f frente a %.1f del inicial; TECHINTE fuera (p=%.3f); experiencia y edad muy significativas, educación nivel 2 significativa, nivel 3 y conocimiento no significativos en entrenamiento; pseudo R2=%.3f; VIF máximo=%.2f.",
+            aic_log_fin, aic_log_ini, p_lr_tech,
+            pseudo_r2_log, max(vif_log)),
+    sprintf("OR AWARE No frente a Yes=%.2f (IC95: %.2f a %.2f); OR edad=%.3f por año (OR a 10 años=%.2f). Exactitud=%.2f; sensibilidad=%.2f; especificidad=%.2f; exactitud ingenua=%.2f.",
+            or_aware, or_aware_inf, or_aware_sup,
+            or_age, or_age10, acc, sens, spec, acc_naive),
+    sprintf("Exactitud M1=%.2f; en submuestra común M1=%.2f y M2=%.2f; AIC baja de %.1f a %.1f (p %s). Clase 2 con recall %.2f; mejora modesta pero real.",
+            acc_m1, acc_m1_red, acc_m2, aic_m1_red, aic_m2,
+            ifelse(p_lr_m < 0.001, "menor que 0.001", sprintf("=%.3f", p_lr_m)),
+            recall_m2["2"]),
+    "TECHINFO y TECHINTE son las más correlacionadas (0.53), seguidas de educación y clase social (0.41); son asociaciones moderadas, no redundantes.",
+    "Sí: la edad se asocia con educación, clase social, experiencia e información tecnológica; el interés tecnológico no aporta una vez controladas las demás.",
+    "La experiencia personal aparece claramente asociada; el conocimiento previo apunta en la misma dirección pero no es significativo en el entrenamiento; el interés tecnológico no resulta significativo en el modelo binario final.",
+    "Sí, pero son diferencias modestas: la edad aumenta ligeramente las odds de estar a favor y el nivel educativo 2 pesa más que el 3, que no se separa del nivel 1.",
+    "Regular: acierta más que la clase mayoritaria, pero su especificidad es baja y no discrimina bien a los desfavorables; sirve como cribado, no como diagnóstico.",
+    "Limitada: clasifica mejor los extremos de experiencia que la categoría intermedia; añadir comodidad tecnológica mejora algo, pero con muchos valores perdidos."
+  ),
+  Lectura = c(
+    "No usaría Pearson como referencia principal porque las variables son ordinales y con empates; Spearman es más adecuado y aquí confirma que la relación no llega a ser fuerte.",
+    "El modelo es estadísticamente significativo, pero explica poca varianza; las asociaciones son consistentes con la idea de que la brecha digital se concentra en perfiles mayores y con menos contacto con la tecnología.",
+    "Los supuestos se cumplen de forma aproximada, no exacta; la predicción individual es débil y el modelo sirve para describir tendencias, no para adivinar edades.",
+    "El modelo binario es parsimonioso y sin colinealidad apreciable; la experiencia personal es el factor protector más claro, la edad y la educación media pesan menos, el conocimiento previo no alcanza significación en entrenamiento y el interés tecnológico queda descartado.",
+    lectura_or,
+    "El multinomial no es una herramienta potente aquí, aunque la comodidad tecnológica aporta información adicional; la clase intermedia de experiencia sigue siendo difícil de predecir.",
+    sprintf("Respuesta directa a la pregunta 1: TECHINFO-TECHINTE (rho=%.2f) y educación-clase (rho=%.2f); usaría Spearman, no Pearson.",
+            cor_spearman$r["TECHINFO", "TECHINTE"],
+            cor_spearman$r["RS_EducationLevel", "RS_NSSEC_SummaryCat"]),
+    "Respuesta directa a la pregunta 2: educación, clase social, experiencia e información tecnológica se asocian con la edad; TECHINTE no.",
+    "Respuesta directa a la pregunta 3: la experiencia sí; el conocimiento solo de forma débil y no concluyente en el entrenamiento; el interés tecnológico no. La actitud favorable se concentra sobre todo en quienes tienen más experiencia.",
+    "Respuesta directa a la pregunta 4: hay diferencias asociadas a edad y educación, pero pequeñas y no estrictamente lineales en educación; el nivel 3 no se distingue del 1.",
+    sprintf("Respuesta directa a la pregunta 5: es aceptable para ordenar casos favorables, pero no es un buen clasificador global por su baja especificidad (exactitud %.2f frente a %.2f de la clase mayoritaria).", acc, acc_naive),
+    sprintf("Respuesta directa a la pregunta 6: capacidad predictiva moderada-baja (exactitud de %.2f a %.2f según el modelo y la submuestra); el multinomial no resuelve bien la clase intermedia.", min(acc_m1, acc_m1_red, acc_m2), max(acc_m1, acc_m1_red, acc_m2))
+  ),
+  check.names = FALSE,
+  stringsAsFactors = FALSE
+)
+
+tabla_larga(
+  tab_interpretacion,
+  anchos = c(1.4, 2.5, 5.1, 5.3),
+  caption = "Síntesis de resultados por apartado y respuesta a las preguntas de investigación"
+)
+```
+
+# Conclusiones del estudio
+
+Las relaciones más intensas entre las variables ordinales se dan entre información e interés tecnológico y entre nivel educativo y clase social, aunque son asociaciones moderadas; el resto son débiles. En este contexto, Spearman es preferible a Pearson porque las variables son ordinales y tienen empates. Respecto a la edad, las personas mayores de la muestra presentan menor experiencia con el reconocimiento facial, menor nivel educativo, menos información tecnológica y códigos más bajos de clase social (posiciones de mayor cualificación); el interés tecnológico no añade información cuando se consideran conjuntamente las demás variables. Aun así, el conjunto de factores explica alrededor de una quinta parte de la variabilidad de la edad, por lo que permite describir tendencias de grupo, no predecir edades individuales.
+
+En cuanto a la actitud hacia la IA aplicada al reconocimiento facial, la experiencia personal es el factor más claramente asociado: quienes tienen poca o ninguna experiencia presentan odds mucho menores de mostrarse favorables, por lo que la falta de experiencia actúa como principal factor de riesgo. La edad y el nivel educativo 2 se asocian positivamente con la actitud favorable, aunque con efectos pequeños, y el nivel educativo 3 no se distingue del nivel 1; el conocimiento previo apunta en la misma dirección pero no alcanza significación en el entrenamiento y el interés tecnológico no resulta relevante. Por tanto, sí hay diferencias asociadas a la edad y al nivel educativo, pero son modestas y no estrictamente lineales.
+
+Como clasificador, el modelo logístico no ofrece un rendimiento alto: detecta bien a las personas favorables, pero apenas identifica a las desfavorables, de modo que su exactitud supera solo ligeramente la de asignar todo a la clase mayoritaria; sirve como cribado o aproximación, no como diagnóstico. La capacidad predictiva del modelo multinomial también es moderada-baja y especialmente limitada para la categoría intermedia de experiencia; añadir la comodidad tecnológica mejora el ajuste y la exactitud sobre la misma submuestra, pero la pérdida de casi la mitad de los casos y la casi separación de algunas categorías obligan a tomarlo con cautela. Los resultados son asociativos y transversales, por lo que no permiten inferir causalidad; futuros análisis deberían ampliar variables, probar interacciones y validar con más particiones o regularización.
+
+\newpage
+# Apéndice A: Código R desarrollado {-}
+
+**Setup**
+```{r, ref.label=c("setup"), echo=TRUE, eval=FALSE}
+```
+
+**2.1.1 Análisis de correlación**
+```{r, ref.label=c("a3.1.c1", "a3.1.c2"), echo=TRUE, eval=TRUE}
+```
+
+**2.1.2 Estimación del modelo lineal**
+```{r, ref.label=c("a3.2.c1", "a3.2.c2"), echo=TRUE, eval=TRUE}
+```
+
+**2.1.3 Diagnosis y predicción**
+```{r, ref.label=c("a3.3.c1"), echo=TRUE, eval=TRUE}
+```
+
+```{r, ref.label=c("a3.3.c2", "a3.3.c3"), echo=TRUE, eval=FALSE}
+```
+
+**2.2.1 Regresión logística binaria**
+```{r, ref.label=c("a3.4.c1", "a3.4.c2", "a3.4.c3"), echo=TRUE, eval=TRUE}
+```
+
+**2.2.2 Odds ratio y matriz de confusión**
+```{r, ref.label=c("a3.5.c1", "a3.5.c2"), echo=TRUE, eval=TRUE}
+```
+
+**2.2.3 Predicción logística binaria**
+```{r, ref.label=c("a3.6.c1"), echo=TRUE, eval=TRUE}
+```
+
+**2.2.4 Regresión logística multinomial**
+```{r, ref.label=c("a3.7.c1", "a3.7.c2", "a3.7.c3", "a3.7.c4"), echo=TRUE, eval=TRUE}
+```
+
+**Tabla de interpretación (sección 3)**
+```{r, ref.label=c("a3.8.c1"), echo=TRUE, eval=FALSE}
+```
+
+
+
+
+
