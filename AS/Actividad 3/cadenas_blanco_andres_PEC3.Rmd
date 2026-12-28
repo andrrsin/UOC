@@ -391,25 +391,24 @@ de riesgo. También actuan parecido pero mucho más débil el conocimiento previ
 
 ### Cálculo de las Odds_Ratio (OR) y matriz de confusión
 
-Para el modelo final calculo las odds ratios con sus intervalos de confianza al 95% y evalúo la clasificación sobre el conjunto de prueba usando el umbral de 0,5.
+Las odds ratios tomando un intervalo de confianza del 95% y un umbral de 0.5, los resultados obtenidos son:
 
 ```{r a3.5.c1}
 or_ci <- exp(cbind(OR = coef(mod_log_final), confint.default(mod_log_final)))
-fila_aware <- grep("^AWARE_MP", rownames(or_ci))
-or_aware <- or_ci[fila_aware, 1]
-or_aware_inf <- or_ci[fila_aware, 2]
-or_aware_sup <- or_ci[fila_aware, 3]
-or_age <- or_ci["CS_Age", 1]
-or_age_inf <- or_ci["CS_Age", 2]
-or_age_sup <- or_ci["CS_Age", 3]
+colnames(or_ci)[2:3] <- c("IC95_inf", "IC95_sup")
+
+or_aware <- or_ci[grep("^AWARE_MP", rownames(or_ci)), , drop = TRUE]
+
+or_age <- or_ci["CS_Age", , drop = TRUE]
+
 or_age10 <- exp(10 * coef(mod_log_final)["CS_Age"])
-or_sel <- or_ci[c(fila_aware, which(rownames(or_ci) == "CS_Age")), , drop = FALSE]
+
+or_sel <- or_ci[c(grep("^AWARE_MP", rownames(or_ci)),
+                  which(rownames(or_ci) == "CS_Age")), , drop = FALSE]
+
 tab_or <- data.frame(
   Término = rownames(or_sel),
-  OR = round(or_sel[, 1], 3),
-  IC95_inf = round(or_sel[, 2], 3),
-  IC95_sup = round(or_sel[, 3], 3),
-  check.names = FALSE, row.names = NULL
+  round(or_sel, 3), row.names = NULL
 )
 
 prob_test <- predict(mod_log_final, newdata = test_log, type = "response")
@@ -431,22 +430,29 @@ tab_metricas <- data.frame(
 ```{r a3.5.c2}
 kable(tab_or,
   booktabs = TRUE,
-  caption = "Odds ratios seleccionadas del modelo logístico binario"
+  caption = "Odds ratios del modelo logístico binario"
 )
 
 kable(addmargins(mc),
   row.names = TRUE, booktabs = TRUE,
-  caption = "Matriz de confusión en el conjunto de prueba (filas: predicho; columnas: observado)"
+  caption = "Matriz de confusión del conjunto"
 )
 ```
 
-La OR de `AWARE_MP` tomando `Yes` como referencia es `r round(or_aware, 2)` (IC 95%: `r round(or_aware_inf, 2)`–`r round(or_aware_sup, 2)`). Es decir, quienes responden «No» tienen aproximadamente un `r round(100 * abs(1 - or_aware), 1)`% menos de odds de estar a favor que quienes sí conocen la tecnología, manteniendo constante el resto de variables. El intervalo `r ifelse(or_aware_sup < 1, "no incluye el 1, por lo que la asociación es significativa al 5% en este ajuste", "incluye el 1, por lo que la evidencia es débil y conviene interpretar la OR con cautela")`. En `CS_Age`, la OR es `r round(or_age, 3)` por año (IC 95%: `r round(or_age_inf, 3)`–`r round(or_age_sup, 3)`): ser un año mayor multiplica las odds por 1,015, un efecto pequeño pero muy preciso; acumulado, diez años suponen una OR de `r round(or_age10, 2)`.
+El odd ratio de `AWARE_MP` con `Yes` es `r round(or_aware["OR"], 2)`, siendo el intervalo de confianza entre `r round(or_aware["IC95_inf"], 2)`
+y `r round(or_aware["IC95_sup"], 2)`. Lo que se traduce a que las personas que dicen "No" tienen un 
+`r round(100 * abs(1 - or_aware["OR"]), 1)`% menos de probabilidad de estar a favor que quienes sí conocen la tecnología. 
+Cómo el intervalo incluye 1, la evidencia es debil y se debería de tratar todo con cautela. Por otro lado, el odd ratio
+de `CS_Age` es `r round(or_age["OR"], 3)`, es decir ser un año mayor aumenra la probabilidad en x1.015.
 
-La matriz de confusión deja una exactitud de `r round(acc * 100, 1)`%, frente al `r round(acc_naive * 100, 1)`% que se obtendría clasificando todo en la clase mayoritaria. La sensibilidad es alta (`r round(sens * 100, 1)`%) pero la especificidad es baja (`r round(spec * 100, 1)`%). El modelo detecta bien a las personas favorables y mal a las desfavorables; su utilidad práctica es limitada si lo que interesa es discriminar ambos grupos, aunque sirve como cribado preliminar.
+La matriz de confusión tiene una exactitud del `r round(acc * 100, 1)`%, frente al `r round(acc_naive * 100, 1)`%
+de la clase mayoritaria. Parece que el modelo detecta bien a las personas favorables al uso del reconocimiento facial
+pero mal a las que son desfavorables, haciendo una utilidad muy limitada.
 
 ### Predicción del modelo logístico binario
-
-Con las probabilidades predichas sobre el conjunto de prueba, identifico como favorables los casos con probabilidad superior a 0,50. Quedan `r sum(prob_test > 0.5)` de `r nrow(test_log)` casos clasificados como favorables. La tabla muestra las ocho primeras observaciones del conjunto de prueba con la probabilidad predicha, la clasificación y el valor realmente observado.
+En cuanto a las probabilidades predichas sobre la prueba, son favorables realmente `r sum(prob_test > 0.5)` de 
+`r nrow(test_log)` los totales. Esta tabla muestra las 8 primeras observaciones con la probabilidad predicha y su 
+clasificación.
 
 ```{r a3.6.c1}
 pred_df <- data.frame(
@@ -456,7 +462,7 @@ pred_df <- data.frame(
 )
 kable(head(pred_df, 8),
   booktabs = TRUE,
-  caption = "Muestra de probabilidades predichas y valores observados (conjunto de prueba)"
+  caption = "Probabilidades predichas vs valores observados"
 )
 ```
 
@@ -586,12 +592,12 @@ El modelo sin `DR_TECHCOMFORT` sobre la muestra más amplia (`r nrow(multi_base)
 La siguiente tabla resume, para cada apartado, la pregunta de fondo, el resultado estadístico que considero más informativo y una lectura breve. Las seis últimas filas retoman directamente las preguntas de investigación del enunciado.
 
 ```{r a3.8.c1, results='asis'}
-lectura_or <- if (or_aware_sup < 1) {
+lectura_or <- if (or_aware["IC95_sup"] < 1) {
   sprintf("La falta de conocimiento previo reduce las odds de una actitud favorable (OR=%.2f; IC95 %.2f-%.2f); la edad tiene un efecto positivo pequeño pero muy estable. La precisión global es solo algo mejor que la clase mayoritaria.",
-          or_aware, or_aware_inf, or_aware_sup)
+          or_aware["OR"], or_aware["IC95_inf"], or_aware["IC95_sup"])
 } else {
   sprintf("La falta de conocimiento previo se asocia con odds algo menores, pero el IC95 de la OR (%.2f-%.2f) incluye el 1, por lo que la evidencia es débil; la edad tiene un efecto positivo pequeño pero muy estable. La precisión global es solo algo mejor que la clase mayoritaria.",
-          or_aware_inf, or_aware_sup)
+          or_aware["IC95_inf"], or_aware["IC95_sup"])
 }
 
 tab_interpretacion <- data.frame(
@@ -631,8 +637,8 @@ tab_interpretacion <- data.frame(
             aic_log_fin, aic_log_ini, formato_pvalor(p_lr_tech),
             pseudo_r2_log, max(vif_log)),
     sprintf("OR AWARE No frente a Yes=%.2f (IC95: %.2f a %.2f); OR edad=%.3f por año (OR a 10 años=%.2f). Exactitud=%.2f; sensibilidad=%.2f; especificidad=%.2f; exactitud ingenua=%.2f.",
-            or_aware, or_aware_inf, or_aware_sup,
-            or_age, or_age10, acc, sens, spec, acc_naive),
+            or_aware["OR"], or_aware["IC95_inf"], or_aware["IC95_sup"],
+            or_age["OR"], or_age10, acc, sens, spec, acc_naive),
     sprintf("Exactitud M1=%.2f; en submuestra común M1=%.2f y M2=%.2f; AIC baja de %.1f a %.1f (p=%s). Clase 2 con recall %.2f; mejora modesta pero real.",
             acc_m1, acc_m1_red, acc_m2, aic_m1_red, aic_m2,
             formato_pvalor(p_lr_m),
