@@ -27,6 +27,7 @@ library(dplyr)
 library(readxl)
 library(ggplot2)
 library(knitr)
+library(kableExtra)
 library(nnet)
 
 datos <- read_excel("dat_A3.xlsx", sheet = "dat_A3 (2)") |>
@@ -468,33 +469,32 @@ kable(head(pred_df, 8),
 
 ### Estimación del modelo de regresión logística multinomial
 
-Para el modelo multinomial la variable dependiente es `EXP_MP` con tres niveles válidos: 1 «A great deal of personal experience», 2 «Some personal experience» y 3 «No personal experience». Uso como referencia el nivel 1. `TECHINTE` y `AWARE_MP` se tratan como factores (con `Yes` como referencia en conocimiento) y `CS_Age` como numérica. Primero ajusto el modelo sin `DR_TECHCOMFORT`, que es la variable que se añade después para comprobar si mejora. Como `DR_TECHCOMFORT` tiene `r sum(is.na(datos$DR_TECHCOMFORT))` valores perdidos (casi la mitad de la muestra), la comparación honesta entre «sin» y «con» esa variable se hace sobre la misma submuestra de casos completos, para que la diferencia de precisión no sea solo un efecto del cambio de muestra.
+La variable dependiente para el modelo es `EXP_MP` con valores válidos siendo 1, 2 y 3. `TECHINTE` y `AWARE_MP` son tratadas
+como factores y la edad como numérica. `DR_TECHCOMFORT`será usada para comprobar si hay mejoras en el modelo, por ello solo
+se aplica después y no al ajustar inicialmente. Como `DR_TECHCOMFORT` tiene `r sum(is.na(datos$DR_TECHCOMFORT))` valores 
+nulos, la comparación se hace sobre al submuestra de los valores válidos.
 
 ```{r a3.7.c1}
 preparar_multinomial <- function(d) {
-  d %>%
-    mutate(
-      EXP_MP = ifelse(EXP_MP %in% c(1, 2, 3), EXP_MP, NA_real_),
-      TECHINTE = ifelse(TECHINTE %in% c(1, 2, 3, 4), TECHINTE, NA_real_),
-      AWARE_MP = case_when(
-        AWARE_MP == 1 ~ "Yes",
-        AWARE_MP %in% c(2, 3) ~ "No",
-        TRUE ~ NA_character_
-      ),
-      DR_TECHCOMFORT = ifelse(DR_TECHCOMFORT %in% c(1, 2, 3), DR_TECHCOMFORT, NA_real_)
-    ) %>%
-    filter(!is.na(EXP_MP), !is.na(TECHINTE), !is.na(AWARE_MP), !is.na(CS_Age)) %>%
+  d |>
+    filter(
+      EXP_MP %in% 1:3,
+      TECHINTE %in% 1:4,
+      AWARE_MP %in% 1:3,
+      !is.na(CS_Age)
+    ) |>
     transmute(
       EXP_MP = factor(as.integer(EXP_MP), levels = 1:3),
       TECHINTE = factor(as.integer(TECHINTE), levels = 1:4),
-      AWARE_MP = factor(AWARE_MP, levels = c("Yes", "No")),
+      AWARE_MP = factor(ifelse(AWARE_MP == 1, "Yes", "No"),
+                        levels = c("Yes", "No")),
       CS_Age = as.numeric(CS_Age),
       DR_TECHCOMFORT = factor(as.integer(DR_TECHCOMFORT), levels = 1:3)
     )
 }
 
 multi_base <- preparar_multinomial(datos)
-multi_red <- multi_base %>% filter(!is.na(DR_TECHCOMFORT)) %>% droplevels()
+multi_red <- multi_base |> filter(!is.na(DR_TECHCOMFORT)) |> droplevels()
 
 set.seed(123)
 idx_m1 <- sample(seq_len(nrow(multi_base)), floor(0.7 * nrow(multi_base)))
@@ -554,7 +554,7 @@ tab_multi <- data.frame(
 )
 kable(tab_multi,
   booktabs = TRUE,
-  caption = "Comparación de modelos multinomiales sobre la misma submuestra"
+  caption = "Comparación de modelos multinomiales"
 )
 ```
 
@@ -574,43 +574,35 @@ tabla_multinom <- data.frame(
 )
 kable(tabla_multinom,
   booktabs = TRUE,
-  caption = "Salida del modelo multinomial con DR_TECHCOMFORT (clase 1 como referencia)"
+  caption = "Salida del modelo multinomial de DR_TECHCOMFORT"
 )
 ```
 
 ```{r a3.7.c4}
 kable(addmargins(conf_m2),
   row.names = TRUE, booktabs = TRUE,
-  caption = "Predicciones frente a valores reales del modelo multinomial con DR_TECHCOMFORT"
+  caption = "Predicciones del modelo multinomial con DR_TECHCOMFORT"
 )
 ```
 
-El modelo sin `DR_TECHCOMFORT` sobre la muestra más amplia (`r nrow(multi_base)` casos, `r nrow(train_m1)` de entrenamiento) obtiene una exactitud de prueba del `r round(acc_m1 * 100, 1)`%, frente al `r round(acc_naive_m * 100, 1)`% de la clase mayoritaria. Es mejor que no hacer nada, pero no es una maravilla. Al añadir `DR_TECHCOMFORT` sobre la submuestra común (`r nrow(multi_red)` casos), la exactitud pasa del `r round(acc_m1_red * 100, 1)`% al `r round(acc_m2 * 100, 1)`%, el AIC baja de `r round(aic_m1_red, 1)` a `r round(aic_m2, 1)` y el contraste de razón de verosimilitudes da p = `r formato_pvalor(p_lr_m)`. Por tanto, sí hay una mejora estadística, aunque el tamaño del cambio es pequeño en términos predictivos. La tabla de contingencia muestra por qué: el modelo clasifica razonablemente los extremos (clase 1 y clase 3), pero la clase 2 —experiencia intermedia— se confunde con frecuencia; su recall es solo del `r round(100 * recall_m2["2"], 1)`%. En los coeficientes se ve que quienes declaran comodidad con la tecnología (`DR_TECHCOMFORT = 2`) tienen menos odds de caer en clases de menor experiencia que quienes se sienten incómodos, mientras que la categoría ambivalente no se separa de forma significativa de la incómoda. Además, la propia variable de comodidad falta en casi la mitad de los casos, lo que limita su uso práctico. Conviene señalar también que la categoría «No» de `AWARE_MP` está casi separada en los datos de entrenamiento (prácticamente no hay personas con mucha experiencia que no conozcan la tecnología), por lo que sus coeficientes y errores estándar en el modelo multinomial no deben interpretarse como un efecto real de magnitud enorme.
+El modelo sin `DR_TECHCOMFORT` consigue una exactitud del `r round(acc_m1 * 100, 1)`%, frente al 
+`r round(acc_naive_m * 100, 1)`% de la clase mayoritaria. No aporta mucho, pero algo es algo. Sin embargo, si añadimos
+`DR_TECHCOMFORT` a la submuestra común, entonces si que hay una mejora. Tal y como se puede observar en su exactitud
+que pasa del `r round(acc_m1_red * 100, 1)`% al `r round(acc_m2 * 100, 1)`%, el AIC 
+baja de `r round(aic_m1_red, 1)` a `r round(aic_m2, 1)` y el contraste de razón da p = `r formato_pvalor(p_lr_m)`.
+Por ello, se puede decir que existe una mejora estadística aunque el cambio es pequeño. Al observar la tabla de contingencia
+se observa que el modelo clasifica los extremos de manera razonable, mientras que la clase 2 se confunde muchas veces.
+Además, quienes se declaran cómodos con la tecnología tienen menos odds de caer en la clase de menor experiencia o que se 
+sientan incómodos. Es importante recordad que falta en casi la mitad de los casos la variable de comodidad asi que no 
+se debería interpretar estos efectos como algo real.
 
-# Interpretación de los principales resultados
-
-La siguiente tabla resume, para cada apartado, la pregunta de fondo, el resultado estadístico que considero más informativo y una lectura breve. Las seis últimas filas retoman directamente las preguntas de investigación del enunciado.
+# Resumen de los resultados
+A continuación se resumen las seis preguntas de investigación y los
+resultados obtenidos.
 
 ```{r a3.8.c1, results='asis'}
-lectura_or <- if (or_aware["IC95_sup"] < 1) {
-  sprintf("La falta de conocimiento previo reduce las odds de una actitud favorable (OR=%.2f; IC95 %.2f-%.2f); la edad tiene un efecto positivo pequeño pero muy estable. La precisión global es solo algo mejor que la clase mayoritaria.",
-          or_aware["OR"], or_aware["IC95_inf"], or_aware["IC95_sup"])
-} else {
-  sprintf("La falta de conocimiento previo se asocia con odds algo menores, pero el IC95 de la OR (%.2f-%.2f) incluye el 1, por lo que la evidencia es débil; la edad tiene un efecto positivo pequeño pero muy estable. La precisión global es solo algo mejor que la clase mayoritaria.",
-          or_aware["IC95_inf"], or_aware["IC95_sup"])
-}
-
-tab_interpretacion <- data.frame(
-  Apartado = c("2.1.1", "2.1.2", "2.1.3", "2.2.1", "2.2.2", "2.2.4",
-               "Pregunta 1", "Pregunta 2", "Pregunta 3", "Pregunta 4",
-               "Pregunta 5", "Pregunta 6"),
+tab_resumen <- data.frame(
   Pregunta = c(
-    "¿Qué variables ordinales correlacionan más?",
-    "¿Qué modelo lineal explica la edad y con qué calidad?",
-    "¿Cumple el modelo sus supuestos y predice bien?",
-    "¿Qué modelo logístico binario escogemos y qué factores pesan?",
-    "¿Cuánto valen las OR de conocimiento y edad y qué precisión hay?",
-    "¿Es útil el modelo multinomial y mejora al añadir comodidad tecnológica?",
     "¿Qué variables ordinales muestran mayor correlación?",
     "¿Qué factores tecnológicos se asocian con la edad?",
     "¿Conocimiento, experiencia e interés se relacionan con la actitud?",
@@ -619,86 +611,109 @@ tab_interpretacion <- data.frame(
     "¿Cuál es la capacidad predictiva del modelo multinomial?"
   ),
   Resultado = c(
-    sprintf("Spearman: TECHINFO-TECHINTE rho=%.2f; educación-clase rho=%.2f; el resto, salvo experiencia con interés e información, en torno a 0.13 o menos. Pearson da valores muy parecidos (%.2f y %.2f).",
-            cor_spearman$r["TECHINFO", "TECHINTE"],
-            cor_spearman$r["RS_EducationLevel", "RS_NSSEC_SummaryCat"],
-            cor_pearson$r["TECHINFO", "TECHINTE"],
-            cor_pearson$r["RS_EducationLevel", "RS_NSSEC_SummaryCat"]),
-    sprintf("AIC baja de %.1f a %.1f al quitar TECHINTE (p=%s). R2=%.3f; R2 ajustado=%.3f; VIF máximo=%.2f. Nivel educativo 2 suma %.2f años, nivel 3 %.2f; no tener experiencia suma %.2f años frente a mucha experiencia.",
-            aic_inicial, aic_final, formato_pvalor(p_tech_inicial),
-            summary(mod_final)$r.squared, summary(mod_final)$adj.r.squared,
-            max(vif_final),
-            coef(mod_final)["RS_EducationLevel2"],
-            coef(mod_final)["RS_EducationLevel3"],
-            coef(mod_final)["EXP_MP3"]),
-    sprintf("Residuos sin curvatura fuerte, algo más de dispersión en ajustes altos; Q-Q con colas algo planas. R2=%.3f; RMSE=%.2f años; MAE=%.2f; correlación observado-predicho=%.2f.",
-            r2_reg, rmse, mae, cor_pred_obs),
-    sprintf("AIC final=%.1f frente a %.1f del inicial; TECHINTE fuera (p=%s); experiencia y edad muy significativas, educación nivel 2 significativa, nivel 3 y conocimiento no significativos en entrenamiento; pseudo R2=%.3f; VIF máximo=%.2f.",
-            aic_log_fin, aic_log_ini, formato_pvalor(p_lr_tech),
-            pseudo_r2_log, max(vif_log)),
-    sprintf("OR AWARE No frente a Yes=%.2f (IC95: %.2f a %.2f); OR edad=%.3f por año (OR a 10 años=%.2f). Exactitud=%.2f; sensibilidad=%.2f; especificidad=%.2f; exactitud ingenua=%.2f.",
-            or_aware["OR"], or_aware["IC95_inf"], or_aware["IC95_sup"],
-            or_age["OR"], or_age10, acc, sens, spec, acc_naive),
-    sprintf("Exactitud M1=%.2f; en submuestra común M1=%.2f y M2=%.2f; AIC baja de %.1f a %.1f (p=%s). Clase 2 con recall %.2f; mejora modesta pero real.",
-            acc_m1, acc_m1_red, acc_m2, aic_m1_red, aic_m2,
-            formato_pvalor(p_lr_m),
-            recall_m2["2"]),
-    "TECHINFO y TECHINTE son las más correlacionadas (0.53), seguidas de educación y clase social (0.41); son asociaciones moderadas, no redundantes.",
-    "Sí: la edad se asocia con educación, clase social, experiencia e información tecnológica; el interés tecnológico no aporta una vez controladas las demás.",
-    "La experiencia personal aparece claramente asociada; el conocimiento previo apunta en la misma dirección pero no es significativo en el entrenamiento; el interés tecnológico no resulta significativo en el modelo binario final.",
-    "Sí, pero son diferencias modestas: la edad aumenta ligeramente las odds de estar a favor y el nivel educativo 2 pesa más que el 3, que no se separa del nivel 1.",
-    "Regular: acierta más que la clase mayoritaria, pero su especificidad es baja y no discrimina bien a los desfavorables; sirve como cribado, no como diagnóstico.",
-    "Limitada: clasifica mejor los extremos de experiencia que la categoría intermedia; añadir comodidad tecnológica mejora algo, pero con muchos valores perdidos."
-  ),
-  Lectura = c(
-    "No usaría Pearson como referencia principal porque las variables son ordinales y con empates; Spearman es más adecuado y aquí confirma que la relación no llega a ser fuerte.",
-    "El modelo es estadísticamente significativo, pero explica poca varianza; las asociaciones son consistentes con la idea de que la brecha digital se concentra en perfiles mayores y con menos contacto con la tecnología.",
-    "Los supuestos se cumplen de forma aproximada, no exacta; la predicción individual es débil y el modelo sirve para describir tendencias, no para adivinar edades.",
-    "El modelo binario es parsimonioso y sin colinealidad apreciable; la experiencia personal es el factor protector más claro, la edad y la educación media pesan menos, el conocimiento previo no alcanza significación en entrenamiento y el interés tecnológico queda descartado.",
-    lectura_or,
-    "El multinomial no es una herramienta potente aquí, aunque la comodidad tecnológica aporta información adicional; la clase intermedia de experiencia sigue siendo difícil de predecir.",
-    sprintf("Respuesta directa a la pregunta 1: TECHINFO-TECHINTE (rho=%.2f) y educación-clase (rho=%.2f); usaría Spearman, no Pearson.",
-            cor_spearman$r["TECHINFO", "TECHINTE"],
-            cor_spearman$r["RS_EducationLevel", "RS_NSSEC_SummaryCat"]),
-    "Respuesta directa a la pregunta 2: educación, clase social, experiencia e información tecnológica se asocian con la edad; TECHINTE no.",
-    "Respuesta directa a la pregunta 3: la experiencia sí; el conocimiento solo de forma débil y no concluyente en el entrenamiento; el interés tecnológico no. La actitud favorable se concentra sobre todo en quienes tienen más experiencia.",
-    "Respuesta directa a la pregunta 4: hay diferencias asociadas a edad y educación, pero pequeñas y no estrictamente lineales en educación; el nivel 3 no se distingue del 1.",
-    sprintf("Respuesta directa a la pregunta 5: es aceptable para ordenar casos favorables, pero no es un buen clasificador global por su baja especificidad (exactitud %.2f frente a %.2f de la clase mayoritaria).", acc, acc_naive),
-    sprintf("Respuesta directa a la pregunta 6: capacidad predictiva moderada-baja (exactitud de %.2f a %.2f según el modelo y la submuestra); el multinomial no resuelve bien la clase intermedia.", min(acc_m1, acc_m1_red, acc_m2), max(acc_m1, acc_m1_red, acc_m2))
+    sprintf(
+      paste0(
+        "Spearman: TECHINFO-TECHINTE rho=%.2f - ",
+        "educación-clase rho=%.2f - Pearson: %.2f y %.2f respectivamente."
+      ),
+      cor_spearman$r["TECHINFO", "TECHINTE"],
+      cor_spearman$r["RS_EducationLevel", "RS_NSSEC_SummaryCat"],
+      cor_pearson$r["TECHINFO", "TECHINTE"],
+      cor_pearson$r["RS_EducationLevel", "RS_NSSEC_SummaryCat"]
+    ),
+    sprintf(
+      paste0(
+        "Modelo lineal: R2 ajustado=%.3f - AIC inicial/final=%.1f/%.1f - ",
+        "p de TECHINTE=%s - Coeficientes: educación 2=%.2f años - ",
+        "educación 3=%.2f - EXP_MP3=%.2f."
+      ),
+      summary(mod_final)$adj.r.squared, aic_inicial, aic_final,
+      formato_pvalor(p_tech_inicial),
+      coef(mod_final)["RS_EducationLevel2"],
+      coef(mod_final)["RS_EducationLevel3"],
+      coef(mod_final)["EXP_MP3"]
+    ),
+    sprintf(
+      paste0(
+        "Logística: OR experiencia 2/1=%.2f (p=%s) - 3/1=%.2f (p=%s) - ",
+        "OR conocimiento No/Yes=%.2f (p=%s) - p de TECHINTE=%s."
+      ),
+      or_log_final["EXP_MP2"],
+      formato_pvalor(coef_log_fin["EXP_MP2", "Pr(>|z|)"]),
+      or_log_final["EXP_MP3"],
+      formato_pvalor(coef_log_fin["EXP_MP3", "Pr(>|z|)"]),
+      or_log_final["AWARE_MPNo"],
+      formato_pvalor(p_aware_tr),
+      formato_pvalor(p_lr_tech)
+    ),
+    sprintf(
+      paste0(
+        "OR edad=%.3f por año (p=%s) -  ",
+        "OR educación 2/1=%.2f (p=%s) - educación 3/1=%.2f (p=%s)."
+      ),
+      or_log_final["CS_Age"],
+      formato_pvalor(coef_log_fin["CS_Age", "Pr(>|z|)"]),
+      or_log_final["RS_EducationLevel2"],
+      formato_pvalor(coef_log_fin["RS_EducationLevel2", "Pr(>|z|)"]),
+      or_log_final["RS_EducationLevel3"],
+      formato_pvalor(coef_log_fin["RS_EducationLevel3", "Pr(>|z|)"])
+    ),
+    sprintf(
+      paste0(
+        "Exactitud=%.2f - sensibilidad=%.2f - ",
+        "especificidad=%.2f - clase mayoritaria=%.2f."
+      ),
+      acc, sens, spec, acc_naive
+    ),
+    sprintf(
+      paste0(
+        "Exactitud M1=%.2f - M1/M2 común=%.2f/%.2f - ",
+        "AIC=%.1f/%.1f (p=%s) - recall clase 2=%.2f."
+      ),
+      acc_m1, acc_m1_red, acc_m2, aic_m1_red, aic_m2,
+      formato_pvalor(p_lr_m), recall_m2["2"]
+    )
   ),
   check.names = FALSE,
   stringsAsFactors = FALSE
 )
 
-tabla_larga <- function(df, anchos, caption = NULL) {
-  if (knitr::is_latex_output()) {
-    cab <- paste(names(df), collapse = " & ")
-    filas <- apply(df, 1, function(r) paste0(paste(r, collapse = " & "), " \\\\"))
-    cat("\\begin{longtable}{", paste(sprintf(">{\\raggedright\\arraybackslash}p{%.1fcm}", anchos), collapse = ""), "}\n", sep = "")
-    if (!is.null(caption)) cat("\\caption{", caption, "}\\\\\n", sep = "")
-    cat("\\toprule\n", cab, "\\\\\n\\midrule\n\\endfirsthead\n", sep = "")
-    cat("\\toprule\n", cab, "\\\\\n\\midrule\n\\endhead\n", sep = "")
-    cat(paste(filas, collapse = "\n"), "\n")
-    cat("\\bottomrule\n\\end{longtable}\n")
-  } else {
-    cat(knitr::kable(df, format = "html", caption = caption))
-  }
-}
-
-tabla_larga(
-  tab_interpretacion,
-  anchos = c(1.4, 2.5, 5.1, 5.3),
-  caption = "Síntesis de resultados por apartado y respuesta a las preguntas de investigación"
-)
+kableExtra::kbl(
+  tab_resumen,
+  booktabs = TRUE,
+  longtable = TRUE,
+  caption = "Resultados de las preguntas de investigación"
+) |>
+  kableExtra::column_spec(1, width = "4.5cm") |>
+  kableExtra::column_spec(2, width = "10.5cm")
 ```
 
 # Conclusiones del estudio
 
-Las relaciones más intensas entre las variables ordinales se dan entre información e interés tecnológico y entre nivel educativo y clase social, aunque son asociaciones moderadas; el resto son débiles. En este contexto, Spearman es preferible a Pearson porque las variables son ordinales y tienen empates. Respecto a la edad, las personas mayores de la muestra presentan menor experiencia con el reconocimiento facial, menor nivel educativo, menos información tecnológica y códigos más bajos de clase social (posiciones de mayor cualificación); el interés tecnológico no añade información cuando se consideran conjuntamente las demás variables. Aun así, el conjunto de factores explica alrededor de una quinta parte de la variabilidad de la edad, por lo que permite describir tendencias de grupo, no predecir edades individuales.
+Las relaciones más intensas entre las variables ordinales se dan entre información e interés tecnológico y entre nivel 
+educativo y clase social, aunque son asociaciones moderadas; el resto son débiles. En este contexto, Spearman es 
+preferible a Pearson porque las variables son ordinales y tienen empates. Respecto a la edad, las personas mayores 
+de la muestra presentan menor experiencia con el reconocimiento facial, menor nivel educativo, menos información 
+tecnológica y códigos más bajos de clase social (posiciones de mayor cualificación); el interés tecnológico no añade 
+información cuando se consideran conjuntamente las demás variables. Aun así, el conjunto de factores explica alrededor 
+de una quinta parte de la variabilidad de la edad, por lo que permite describir tendencias de grupo, no predecir edades 
+individuales.
 
-En cuanto a la actitud hacia la IA aplicada al reconocimiento facial, la experiencia personal es el factor más claramente asociado: quienes tienen poca o ninguna experiencia presentan odds mucho menores de mostrarse favorables, por lo que la falta de experiencia actúa como principal factor de riesgo. La edad y el nivel educativo 2 se asocian positivamente con la actitud favorable, aunque con efectos pequeños, y el nivel educativo 3 no se distingue del nivel 1; el conocimiento previo apunta en la misma dirección pero no alcanza significación en el entrenamiento y el interés tecnológico no resulta relevante. Por tanto, sí hay diferencias asociadas a la edad y al nivel educativo, pero son modestas y no estrictamente lineales.
+En cuanto a la actitud hacia la IA aplicada al reconocimiento facial, la experiencia personal es el factor más claramente 
+asociado: quienes tienen poca o ninguna experiencia presentan odds mucho menores de mostrarse favorables, por lo que la 
+falta de experiencia actúa como principal factor de riesgo. La edad y el nivel educativo 2 se asocian positivamente con la 
+actitud favorable, aunque con efectos pequeños, y el nivel educativo 3 no se distingue del nivel 1; el conocimiento previo 
+apunta en la misma dirección pero no alcanza significación en el entrenamiento y el interés tecnológico no resulta relevante. 
+Por tanto, sí hay diferencias asociadas a la edad y al nivel educativo, pero son modestas y no estrictamente lineales.
 
-Como clasificador, el modelo logístico no ofrece un rendimiento alto: detecta bien a las personas favorables, pero apenas identifica a las desfavorables, de modo que su exactitud supera solo ligeramente la de asignar todo a la clase mayoritaria; sirve como cribado o aproximación, no como diagnóstico. La capacidad predictiva del modelo multinomial también es moderada-baja y especialmente limitada para la categoría intermedia de experiencia; añadir la comodidad tecnológica mejora el ajuste y la exactitud sobre la misma submuestra, pero la pérdida de casi la mitad de los casos y la casi separación de algunas categorías obligan a tomarlo con cautela. Los resultados son asociativos y transversales, por lo que no permiten inferir causalidad; futuros análisis deberían ampliar variables, probar interacciones y validar con más particiones o regularización.
+Como clasificador, el modelo logístico no ofrece un rendimiento alto: detecta bien a las personas favorables, pero 
+apenas identifica a las desfavorables, de modo que su exactitud supera solo ligeramente la de asignar todo a la clase 
+mayoritaria; sirve como cribado o aproximación, no como diagnóstico. La capacidad predictiva del modelo multinomial 
+también es moderada-baja y especialmente limitada para la categoría intermedia de experiencia; añadir la comodidad 
+tecnológica mejora el ajuste y la exactitud sobre la misma submuestra, pero la pérdida de casi la mitad de los casos 
+y la casi separación de algunas categorías obligan a tomarlo con cautela. Los resultados son asociativos y transversales, 
+por lo que no permiten inferir causalidad; futuros análisis deberían ampliar variables, probar interacciones y validar con 
+más particiones o regularización.
 
 \newpage
 # Apéndice A: Código R desarrollado {-}
@@ -741,8 +756,3 @@ Como clasificador, el modelo logístico no ofrece un rendimiento alto: detecta b
 **Tabla de interpretación (sección 3)**
 ```{r, ref.label=c("a3.8.c1"), echo=TRUE, eval=FALSE}
 ```
-
-
-
-
-
